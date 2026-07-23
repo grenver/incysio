@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { listPatients } from "./api";
+import CheckinForm from "./components/CheckinForm";
+import NurseDashboard from "./components/NurseDashboard";
+
+// Mock auth only: a simple role switch. No real login for the MVP.
+export default function App() {
+  const [role, setRole] = useState("patient"); // "patient" | "nurse"
+  const [patients, setPatients] = useState([]);
+  const [patientId, setPatientId] = useState(null);
+
+  useEffect(() => {
+    listPatients().then((p) => {
+      setPatients(p);
+      if (p.length) setPatientId(p[p.length - 1].id);
+    });
+  }, []);
+
+  const activePatient = patients.find((p) => p.id === Number(patientId));
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="logo">✚</span>
+          <div>
+            <div className="brand-name">Post-Op Recovery Assistant</div>
+            <div className="brand-sub">Wound photo monitoring · demo</div>
+          </div>
+        </div>
+        <div className="role-switch">
+          <button
+            className={role === "patient" ? "active" : ""}
+            onClick={() => setRole("patient")}
+          >
+            Patient
+          </button>
+          <button
+            className={role === "nurse" ? "active" : ""}
+            onClick={() => setRole("nurse")}
+          >
+            Nurse
+          </button>
+        </div>
+      </header>
+
+      <main className="content">
+        {role === "patient" ? (
+          <div className="patient-view">
+            <label className="patient-picker muted small">
+              Signed in as (mock):{" "}
+              <select
+                value={patientId ?? ""}
+                onChange={(e) => setPatientId(e.target.value)}
+              >
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {activePatient && <CheckinForm patient={activePatient} />}
+          </div>
+        ) : (
+          <NurseDashboard />
+        )}
+      </main>
+    </div>
+  );
+}

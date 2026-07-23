@@ -1,0 +1,50 @@
+"""Typed contracts returned by the model layer.
+
+These shapes are provider-agnostic: the mock provider, the Ollama provider,
+and any future cloud provider (Bedrock, Claude) must all populate these.
+Keeping the contract here is what makes the backend swappable.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Literal
+
+Severity = Literal["none", "mild", "moderate", "severe"]
+Discharge = Literal["none", "serous", "purulent"]
+RiskLevel = Literal["low", "medium", "high"]
+
+
+@dataclass
+class VisionFindings:
+    """Structured output of the vision layer (analyze_wound_photo)."""
+
+    redness: Severity = "none"
+    redness_spreading: bool = False
+    swelling: Severity = "none"
+    discharge: Discharge = "none"          # purulent (pus) is the concerning one
+    wound_edge_separation: bool = False    # dehiscence
+    confidence: float = 0.0                # 0-1, model's confidence in the read
+    observations: str = ""                 # free-text notes for the nurse
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "VisionFindings":
+        allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
+        return cls(**{k: v for k, v in d.items() if k in allowed})
+
+
+@dataclass
+class RiskResult:
+    """Output of the reasoning/orchestration layer (synthesize_risk)."""
+
+    risk_level: RiskLevel = "low"
+    risk_score: int = 0                    # 0-100
+    rationale: str = ""                    # why this level (clinician-facing)
+    patient_message: str = ""              # plain-language guidance for the patient
+    nurse_summary: str = ""                # concise summary for the nurse dashboard
+    triggered_flags: list[str] = field(default_factory=list)  # which rules fired
+
+    def to_dict(self) -> dict:
+        return asdict(self)

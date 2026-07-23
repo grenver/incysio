@@ -1,0 +1,45 @@
+// Thin API client. All calls are same-origin relative (Vite proxies to :8000).
+
+export async function getHealth() {
+  const r = await fetch("/api/health");
+  return r.json();
+}
+
+export async function listPatients() {
+  const r = await fetch("/api/patients");
+  return r.json();
+}
+
+export async function getPatient(id) {
+  const r = await fetch(`/api/patients/${id}`);
+  if (!r.ok) throw new Error("patient not found");
+  return r.json();
+}
+
+export async function getCheckins(patientId) {
+  const r = await fetch(`/api/patients/${patientId}/checkins`);
+  return r.json();
+}
+
+export async function submitCheckin(patientId, symptoms, photoFile) {
+  const form = new FormData();
+  form.append("symptoms", JSON.stringify(symptoms));
+  if (photoFile) form.append("photo", photoFile);
+  const r = await fetch(`/api/patients/${patientId}/checkins`, {
+    method: "POST",
+    body: form,
+  });
+  if (!r.ok) throw new Error("check-in failed");
+  return r.json();
+}
+
+export async function listAlerts(status) {
+  const q = status ? `?status=${status}` : "";
+  const r = await fetch(`/api/alerts${q}`);
+  return r.json();
+}
+
+export async function acknowledgeAlert(id) {
+  const r = await fetch(`/api/alerts/${id}/acknowledge`, { method: "POST" });
+  return r.json();
+}

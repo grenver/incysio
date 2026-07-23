@@ -1,0 +1,198 @@
+"""Seed the database with synthetic patients and check-in histories.
+
+IMPORTANT: no real patient data or photos. Wound images are generated SVG
+placeholders, clearly labelled "SYNTHETIC", tinted to match the vision
+redness reading so the redness-trend demo visual works end to end.
+
+Run:  python -m app.seed
+"""
+from __future__ import annotations
+
+import os
+from datetime import datetime, timedelta, timezone
+
+from .config import settings
+from .db import SessionLocal, init_db
+from .models import Alert, Checkin, Patient
+from .models_ai import synthesize_risk
+from .models_ai.schemas import VisionFindings
+
+_REDNESS_COLOR = {
+    "none": "#f6cbb6",
+    "mild": "#f0a98c",
+    "moderate": "#e07a5f",
+    "severe": "#c1352a",
+}
+
+
+def _placeholder_svg(patient: str, day: int, redness: str, discharge: str) -> str:
+    """A synthetic wound-photo stand-in. Redness halo scales with severity."""
+    halo = _REDNESS_COLOR.get(redness, "#f6cbb6")
+    halo_r = {"none": 60, "mild": 80, "moderate": 110, "severe": 140}.get(redness, 60)
+    discharge_dot = (
+        '<circle cx="200" cy="150" r="10" fill="#d9c86b" opacity="0.9"/>'
+        if discharge in ("serous", "purulent")
+        else ""
+    )
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#f3e3d8"/>
+  <ellipse cx="200" cy="150" rx="{halo_r}" ry="{halo_r*0.7:.0f}" fill="{halo}" opacity="0.55"/>
+  <line x1="130" y1="150" x2="270" y2="150" stroke="#7a4a3a" stroke-width="4"/>
+  <g stroke="#7a4a3a" stroke-width="2">
+    <line x1="145" y1="140" x2="145" y2="160"/><line x1="170" y1="140" x2="170" y2="160"/>
+    <line x1="200" y1="140" x2="200" y2="160"/><line x1="230" y1="140" x2="230" y2="160"/>
+    <line x1="255" y1="140" x2="255" y2="160"/>
+  </g>
+  {discharge_dot}
+  <text x="200" y="30" font-family="sans-serif" font-size="16" fill="#5a5a5a" text-anchor="middle">SYNTHETIC placeholder</text>
+  <text x="200" y="285" font-family="sans-serif" font-size="13" fill="#5a5a5a" text-anchor="middle">{patient} — recovery day {day}</text>
+</svg>"""
+
+
+def _save_placeholder(patient: str, day: int, redness: str, discharge: str) -> str:
+    os.makedirs(settings.upload_dir, exist_ok=True)
+    slug = patient.lower().replace(" ", "_")
+    fname = f"seed_{slug}_day{day}.svg"
+    with open(os.path.join(settings.upload_dir, fname), "w", encoding="utf-8") as f:
+        f.write(_placeholder_svg(patient, day, redness, discharge))
+    return f"/uploads/{fname}"
+
+
+# (VisionFindings, symptoms) per day, oldest first. Each row = one daily check-in.
+_SCENARIOS: list[dict] = [
+    {
+        "name": "Maria Chen",
+        "procedure": "Total knee replacement",
+        "days_ago": 6,
+        "timeline": [  # healing well throughout
+            (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
+                            observations="Clean incision, mild expected redness."),
+             {"pain_level": 4, "fever_c": 36.9}),
+            (VisionFindings(redness="mild", swelling="none", confidence=0.91,
+                            observations="Redness settling, edges well approximated."),
+             {"pain_level": 3, "fever_c": 36.8}),
+            (VisionFindings(redness="none", swelling="none", confidence=0.93,
+                            observations="Incision healing well, no concerns."),
+             {"pain_level": 2, "fever_c": 36.7}),
+        ],
+    },
+    {
+        "name": "James Okoro",
+        "procedure": "Laparoscopic appendectomy",
+        "days_ago": 5,
+        "timeline": [
+            (VisionFindings(redness="mild", swelling="mild", discharge="serous", confidence=0.84,
+                            observations="Small serous drainage, mild redness."),
+             {"pain_level": 5, "fever_c": 37.4, "discharge_reported": True}),
+            (VisionFindings(redness="mild", swelling="mild", confidence=0.86,
+                            observations="Drainage resolved, healing on track."),
+             {"pain_level": 3, "fever_c": 37.0}),
+        ],
+    },
+    {
+        "name": "Priya Patel",
+        "procedure": "Cesarean section",
+        "days_ago": 4,
+        "timeline": [  # clear deterioration -> the headline demo case
+            (VisionFindings(redness="mild", swelling="mild", confidence=0.88,
+                            observations="Incision clean, mild redness at edges."),
+             {"pain_level": 4, "fever_c": 37.1}),
+            (VisionFindings(redness="moderate", redness_spreading=True, swelling="moderate",
+                            discharge="serous", confidence=0.83,
+                            observations="Redness spreading past margin, thin drainage."),
+             {"pain_level": 6, "fever_c": 37.9, "redness_spreading_reported": True,
+              "discharge_reported": True}),
+            (VisionFindings(redness="severe", redness_spreading=True, swelling="moderate",
+                            discharge="purulent", confidence=0.87,
+                            observations="Marked erythema with purulent drainage; concerning for SSI."),
+             {"pain_level": 8, "fever_c": 38.6, "redness_spreading_reported": True,
+              "discharge_reported": True, "notes": "Feels hot and unwell."}),
+        ],
+    },
+    {
+        "name": "Robert Feld",
+        "procedure": "Inguinal hernia repair",
+        "days_ago": 3,
+        "timeline": [  # sudden spike: dehiscence + fever
+            (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
+                            observations="Healing normally, mild redness."),
+             {"pain_level": 3, "fever_c": 36.9}),
+            (VisionFindings(redness="moderate", swelling="moderate", wound_edge_separation=True,
+                            confidence=0.85,
+                            observations="Wound edges have partially separated (dehiscence)."),
+             {"pain_level": 7, "fever_c": 38.7, "notes": "Sharp pain, edge looks open."}),
+        ],
+    },
+    {
+        "name": "Aisha Khan",
+        "procedure": "Mastectomy",
+        "days_ago": 2,
+        "timeline": [  # low-confidence guard demonstrator
+            (VisionFindings(redness="mild", swelling="none", confidence=0.38,
+                            observations="Image blurry / poorly lit; low-confidence read."),
+             {"pain_level": 3, "fever_c": 37.0}),
+        ],
+    },
+]
+
+
+def seed() -> None:
+    init_db()
+    db = SessionLocal()
+    try:
+        # Idempotent-ish: clear existing seed data first.
+        db.query(Alert).delete()
+        db.query(Checkin).delete()
+        db.query(Patient).delete()
+        db.commit()
+
+        now = datetime.now(timezone.utc)
+        for sc in _SCENARIOS:
+            surgery_date = now - timedelta(days=sc["days_ago"] + 1)
+            patient = Patient(
+                name=sc["name"], procedure=sc["procedure"], surgery_date=surgery_date
+            )
+            db.add(patient)
+            db.flush()
+
+            n = len(sc["timeline"])
+            for i, (vision, symptoms) in enumerate(sc["timeline"]):
+                day = i + 1
+                created = now - timedelta(days=(n - 1 - i))
+                result = synthesize_risk(vision, symptoms)
+                photo_url = _save_placeholder(sc["name"], day, vision.redness, vision.discharge)
+
+                checkin = Checkin(
+                    patient_id=patient.id,
+                    photo_url=photo_url,
+                    symptoms=symptoms,
+                    vision_output=vision.to_dict(),
+                    risk_level=result.risk_level,
+                    risk_score=result.risk_score,
+                    rationale=result.rationale,
+                    patient_message=result.patient_message,
+                    nurse_summary=result.nurse_summary,
+                    created_at=created,
+                )
+                db.add(checkin)
+                db.flush()
+
+                if result.risk_level in ("medium", "high"):
+                    db.add(
+                        Alert(
+                            checkin_id=checkin.id,
+                            patient_id=patient.id,
+                            risk_level=result.risk_level,
+                            status="open",
+                            created_at=created,
+                        )
+                    )
+            db.commit()
+
+        print(f"Seeded {len(_SCENARIOS)} patients (provider={settings.model_provider}).")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    seed()

@@ -1,0 +1,79 @@
+# Project: Post-Op Recovery Assistant with Wound Photo Monitoring
+
+## Event context — Interon GenAI Hackathon 2026
+
+- **Theme:** AI for Healthcare Innovation
+- **Team:** Team-02, repo `InteronHackathon2026/Team-02`
+- **AWS account:** `hackathon-team02`, region `us-east-2` (Ohio)
+- **Schedule:** Thu welcome/planning → Fri 9AM dev begins → Sat 9AM-12PM final dev, 12PM hard submission deadline (no code changes after), 1-3PM live demo + judge Q&A, 3-5PM awards
+- **Required deliverables:**
+  1. GitHub repo — source code, README, build instructions (must be committed before deadline)
+  2. Working application, deployed to AWS if possible (URL + login creds + demo instructions)
+  3. Confluence technical docs — problem statement, solution overview, system architecture, tech stack, AI architecture, database design, APIs, deployment guide, challenges, future enhancements
+  4. Presentation, 10-12 slides, **must include a required AI Usage Disclosure slide** (tools used, how AI assisted, key prompts/workflows, lessons learned — judges evaluate *how effectively* AI was used, not whether)
+  5. Live demo
+
+### Judging criteria (100 pts)
+| Category | Weight |
+|---|---|
+| Innovation & Creativity | 20% |
+| AI Utilization | 20% |
+| Healthcare Problem & Impact | 15% |
+| Technical Architecture | 15% |
+| Functionality & Demo | 15% |
+| User Experience | 5% |
+| Documentation | 5% |
+| Presentation & Q&A | 5% |
+
+Innovation + AI Utilization = 40% combined — the biggest levers. Prioritize a genuinely thoughtful AI architecture over feature bloat.
+
+## Product concept
+
+Patients recovering from surgery do a **daily check-in**: upload a photo of their incision + fill a short symptom form (pain level, fever, discharge, redness spreading). The system analyzes both, produces a risk assessment, and either:
+- Sends the patient a plain-language guidance message (low risk), or
+- Escalates to a **nurse dashboard** with the photo, symptom history, and risk rationale (elevated risk)
+
+This targets surgical site infection / readmission risk — a real clinical problem — and is more technically interesting and demoable than a generic chatbot.
+
+## AI architecture (the "two-model story")
+
+- **Reasoning/orchestration layer:** LLM combines the vision model's structured findings with the symptom form, produces a risk level (low/medium/high) with rationale, writes the patient-facing message and nurse-facing summary.
+- **Vision layer:** a vision-capable model reads the wound photo and returns structured findings — redness spread, swelling, discharge presence, wound-edge separation, confidence score.
+- This is a genuine multi-model architecture, not just calling one API twice — worth stating explicitly on the AI Usage Disclosure slide.
+
+### Current phase: free/local-first
+We are **starting with local, free, open-weight models via Ollama** to avoid any AWS billing risk while account/billing status with organizers is unconfirmed:
+- Chat/reasoning: `qwen3:8b` (or similar) via Ollama, local HTTP API at `http://localhost:11434`
+- Vision: `qwen2.5vl:7b` (or similar) via Ollama
+
+**Design constraint: keep model calls behind a thin interface**, e.g.:
+- `analyze_wound_photo(image) -> structured findings`
+- `synthesize_risk(vision_output, symptoms) -> risk level, rationale, patient message, nurse summary`
+
+This lets us swap the backend later (e.g. to AWS Bedrock's `qwen.qwen3-vl-235b-a22b-instruct` for higher-quality vision, or Claude for the reasoning layer) without touching app logic, database, or frontend. Do not hardcode a specific model/provider outside these two functions.
+
+**Do not integrate paid cloud model APIs (Bedrock, OpenAI, etc.) without an explicit go-ahead** — confirm with the user first, since this is a live cost decision pending organizer confirmation.
+
+## Tech stack
+
+- **Frontend:** React — patient check-in view + nurse dashboard view
+- **Backend:** FastAPI (or Node/Express)
+- **Database:** Postgres — tables: `patients`, `checkins` (photo_url, symptoms, vision_output JSON, risk_score, ai_summary, timestamp), `alerts`
+- **Storage:** S3 for wound photos (once deployed to AWS)
+- **Deployment target:** AWS — Elastic Beanstalk or a single EC2 instance (fastest path, prioritize working over elegant given the time box)
+
+## MVP scope (given ~1.5 dev days)
+
+Build in this order:
+1. Check-in form (photo upload + symptom fields) → local vision model → local reasoning model → risk score, working end to end locally first
+2. Seed 3-5 fake patients with placeholder/stock dermatology images — **never use real patient photos**
+3. Nurse dashboard: patient list sorted by risk, photo timeline per patient (redness trend over days is a strong, cheap demo visual)
+4. Mock auth only — no need for real login system
+5. Deploy to AWS once core flow works locally
+6. Define and document explicit risk-escalation thresholds (what specific findings tip low→medium→high) — judges will ask about this in Q&A
+
+## Reminders for every session
+
+- Keep commits frequent and pushed to `Team-02` throughout, not batched at the end
+- Track open questions / AI usage decisions as they happen — needed for the required disclosure slide and Confluence docs later
+- Flag any point where a design choice trades off against a judging category (e.g. simplicity vs. Technical Architecture score) so the team can decide deliberately

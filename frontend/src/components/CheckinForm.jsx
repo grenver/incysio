@@ -1,0 +1,131 @@
+import { useState } from "react";
+import { submitCheckin } from "../api";
+import RiskBadge from "./RiskBadge";
+
+export default function CheckinForm({ patient }) {
+  const [pain, setPain] = useState(3);
+  const [feverC, setFeverC] = useState("");
+  const [discharge, setDischarge] = useState(false);
+  const [spreading, setSpreading] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [photo, setPhoto] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+
+  function onPhoto(e) {
+    const f = e.target.files?.[0] || null;
+    setPhoto(f);
+    setPreview(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const symptoms = {
+        pain_level: Number(pain),
+        fever_c: feverC === "" ? null : Number(feverC),
+        discharge_reported: discharge,
+        redness_spreading_reported: spreading,
+        notes,
+      };
+      const res = await submitCheckin(patient.id, symptoms, photo);
+      setResult(res);
+    } catch (err) {
+      setError(err.message || "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Daily check-in</h2>
+      <p className="muted">
+        {patient.name} · {patient.procedure}
+      </p>
+
+      <form onSubmit={onSubmit} className="checkin-form">
+        <label>
+          Photo of your incision
+          <input type="file" accept="image/*" onChange={onPhoto} />
+        </label>
+        {preview && <img className="preview" src={preview} alt="incision preview" />}
+
+        <label>
+          Pain level: <strong>{pain}/10</strong>
+          <input
+            type="range"
+            min="0"
+            max="10"
+            value={pain}
+            onChange={(e) => setPain(e.target.value)}
+          />
+        </label>
+
+        <label>
+          Temperature (°C, optional)
+          <input
+            type="number"
+            step="0.1"
+            placeholder="e.g. 37.2"
+            value={feverC}
+            onChange={(e) => setFeverC(e.target.value)}
+          />
+        </label>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={discharge}
+            onChange={(e) => setDischarge(e.target.checked)}
+          />
+          I noticed discharge / drainage
+        </label>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={spreading}
+            onChange={(e) => setSpreading(e.target.checked)}
+          />
+          The redness seems to be spreading
+        </label>
+
+        <label>
+          Anything else? (optional)
+          <textarea
+            rows="2"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
+
+        <button type="submit" disabled={busy}>
+          {busy ? "Analyzing…" : "Submit check-in"}
+        </button>
+      </form>
+
+      {error && <p className="error">{error}</p>}
+
+      {result && (
+        <div className={`result result-${result.risk_level}`}>
+          <div className="result-head">
+            <span>Assessment</span>
+            <RiskBadge level={result.risk_level} score={result.risk_score} />
+          </div>
+          <p className="patient-message">{result.patient_message}</p>
+          {result.risk_level !== "low" && (
+            <p className="muted small">
+              A nurse has been notified and will review your photo.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
