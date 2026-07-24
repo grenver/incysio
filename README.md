@@ -1,6 +1,6 @@
 # Post-Op Recovery Assistant — Wound Photo Monitoring
 
-**Interon GenAI Hackathon 2026 · Team-02 · Theme: AI for Healthcare Innovation**
+**Interon GenAI Hackathon 2026 · Team-03 · Theme: AI for Healthcare Innovation**
 
 Patients recovering from surgery do a **daily check-in**: they upload a photo of
 their incision and fill in a short symptom form (pain, temperature, discharge,

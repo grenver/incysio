@@ -3,8 +3,8 @@
 ## Event context — Interon GenAI Hackathon 2026
 
 - **Theme:** AI for Healthcare Innovation
-- **Team:** Team-02, repo `InteronHackathon2026/Team-02`
-- **AWS account:** `hackathon-team02`, region `us-east-2` (Ohio)
+- **Team:** Team-03, repo `InteronHackathon2026/Team-03`
+- **AWS account:** `hackathon-team03`, region `us-east-2` (Ohio)
 - **Schedule:** Thu welcome/planning → Fri 9AM dev begins → Sat 9AM-12PM final dev, 12PM hard submission deadline (no code changes after), 1-3PM live demo + judge Q&A, 3-5PM awards
 - **Required deliverables:**
   1. GitHub repo — source code, README, build instructions (must be committed before deadline)
@@ -74,6 +74,6 @@ Build in this order:
 
 ## Reminders for every session
 
-- Keep commits frequent and pushed to `Team-02` throughout, not batched at the end
+- Keep commits frequent and pushed to `Team-03` throughout, not batched at the end
 - Track open questions / AI usage decisions as they happen — needed for the required disclosure slide and Confluence docs later
 - Flag any point where a design choice trades off against a judging category (e.g. simplicity vs. Technical Architecture score) so the team can decide deliberately
