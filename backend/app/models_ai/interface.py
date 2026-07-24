@@ -14,6 +14,8 @@ def analyze_wound_photo(image_bytes: bytes) -> VisionFindings:
     provider = settings.model_provider.lower()
     if provider == "ollama":
         from . import ollama as backend
+    elif provider == "bedrock":
+        from . import bedrock as backend
     else:
         from . import mock as backend
     return backend.analyze_wound_photo(image_bytes)
@@ -25,6 +27,8 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
     provider = settings.model_provider.lower()
     if provider == "ollama":
         from . import ollama as backend
+    elif provider == "bedrock":
+        from . import bedrock as backend
     else:
         from . import mock as backend
     return backend.synthesize_risk(vision, symptoms)

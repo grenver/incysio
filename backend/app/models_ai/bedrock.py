@@ -1,0 +1,133 @@
+"""Bedrock provider: AWS Bedrock-hosted Claude (Haiku 4.5) via boto3.
+
+- analyze_wound_photo: sends the photo to Claude (vision-capable) and asks
+  for JSON matching the VisionFindings contract.
+- synthesize_risk: the low/medium/high decision still comes from the shared
+  deterministic risk engine (patient safety -- no hallucinated risk levels);
+  the LLM only writes the rationale + patient/nurse messages.
+
+Every model call is wrapped so a failure degrades to a safe deterministic
+result rather than breaking the check-in flow -- same contract as the
+Ollama provider, so swapping MODEL_PROVIDER never changes app behavior on
+failure.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+
+import boto3
+
+from ..config import settings
+from ..risk import score_risk
+from . import mock
+from .schemas import RiskResult, VisionFindings
+
+_VISION_PROMPT = """You are a wound-care vision assistant. Look at this post-surgical \
+incision photo and return ONLY a JSON object with these exact keys:
+{
+  "redness": "none|mild|moderate|severe",
+  "redness_spreading": true/false,
+  "swelling": "none|mild|moderate|severe",
+  "discharge": "none|serous|purulent",
+  "wound_edge_separation": true/false,
+  "confidence": 0.0-1.0,
+  "observations": "one short clinical sentence"
+}
+Do not add commentary before or after the JSON. If the image is unclear, lower the confidence."""
+
+_LANGUAGE_PROMPT = """You are a post-op recovery assistant. Given the wound findings, \
+the patient's reported symptoms, and a pre-computed risk level, write patient- and \
+nurse-facing text. Return ONLY JSON with keys:
+{
+  "rationale": "1-2 sentences, clinician-facing, why this risk level fits the findings",
+  "patient_message": "plain-language guidance for the patient, warm and clear, no jargon",
+  "nurse_summary": "concise triage summary for a nurse dashboard"
+}
+Do NOT change the risk level -- it is already decided. Match the tone to the level."""
+
+_client = None
+
+
+def _bedrock_client():
+    global _client
+    if _client is None:
+        _client = boto3.client("bedrock-runtime", region_name=settings.aws_region)
+    return _client
+
+
+def _extract_json(text: str) -> dict:
+    """Bedrock/Claude has no Ollama-style format=json flag, so pull the
+    first {...} block out of the response defensively."""
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if not match:
+        raise ValueError(f"no JSON object found in model output: {text[:200]!r}")
+    return json.loads(match.group(0))
+
+
+def _invoke(content: list[dict], max_tokens: int = 1024) -> str:
+    body = {
+        "anthropic_version": "bedrock-2023-05-31",
+        "max_tokens": max_tokens,
+        "messages": [{"role": "user", "content": content}],
+    }
+    resp = _bedrock_client().invoke_model(
+        modelId=settings.bedrock_model_id,
+        body=json.dumps(body),
+        contentType="application/json",
+        accept="application/json",
+    )
+    payload = json.loads(resp["body"].read())
+    return payload["content"][0]["text"]
+
+
+def analyze_wound_photo(image_bytes: bytes) -> VisionFindings:
+    if not image_bytes:
+        return VisionFindings(confidence=0.0, observations="No image provided.")
+    try:
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        content = [
+            {
+                "type": "image",
+                "source": {"type": "base64", "media_type": "image/jpeg", "data": b64},
+            },
+            {"type": "text", "text": _VISION_PROMPT},
+        ]
+        raw = _invoke(content, max_tokens=512)
+        data = _extract_json(raw)
+        return VisionFindings.from_dict(data)
+    except Exception as exc:  # noqa: BLE001 -- degrade gracefully, never break check-in
+        findings = mock.analyze_wound_photo(image_bytes)
+        findings.observations = f"[bedrock vision unavailable: {exc}] " + findings.observations
+        return findings
+
+
+def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
+    # Decision is deterministic and identical to every other provider.
+    level, score, flags = score_risk(vision, symptoms)
+
+    context = {
+        "risk_level": level,
+        "risk_score": score,
+        "triggered_flags": flags,
+        "vision_findings": vision.to_dict(),
+        "reported_symptoms": symptoms,
+    }
+    prompt = _LANGUAGE_PROMPT + "\n\nDATA:\n" + json.dumps(context, indent=2)
+
+    try:
+        raw = _invoke([{"type": "text", "text": prompt}], max_tokens=512)
+        data = _extract_json(raw)
+        return RiskResult(
+            risk_level=level,
+            risk_score=score,
+            rationale=data.get("rationale", ""),
+            patient_message=data.get("patient_message", ""),
+            nurse_summary=data.get("nurse_summary", ""),
+            triggered_flags=flags,
+        )
+    except Exception as exc:  # noqa: BLE001 -- degrade to deterministic templates
+        result = mock.synthesize_risk(vision, symptoms)
+        result.rationale = f"[bedrock reasoning unavailable: {exc}] " + result.rationale
+        return result

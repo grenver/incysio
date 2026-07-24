@@ -6,3 +6,4 @@ pydantic>=2.12
 pydantic-settings>=2.7
 python-multipart>=0.0.20
 httpx>=0.28
+boto3>=1.35
