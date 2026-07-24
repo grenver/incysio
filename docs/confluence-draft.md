@@ -80,7 +80,7 @@ codebase that knows which model provider is active. Swapping providers
 | Database | PostgreSQL via SQLAlchemy ORM | SQLite fallback for zero-setup local runs |
 | Storage | Local `uploads/` directory | S3 planned once deployed to AWS (not yet wired) |
 | Local models | [Ollama](https://ollama.com) — `qwen2.5vl:7b` (vision), `qwen3:8b` (reasoning) | Free, local-first, avoids cloud billing risk |
-| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; exercised against live AWS — auth/SDK calls succeed, `InvokeModel` still blocked on a scoped IAM grant (inference-profile ARN, not foundation-model ARN — see [Section 10](#10-challenges)) |
+| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; confirmed working end to end against live AWS — vision and reasoning calls both verified with real check-ins (see [Section 10](#10-challenges)) |
 | Serving/proxy | **nginx** (frontend container) | Serves the built React app and reverse-proxies `/api` and `/uploads` to the backend container — see `frontend/nginx.conf` |
 | Containerization | **Docker** + Docker Compose | 3 services: `db`, `backend`, `frontend` — see `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` |
 | Testing | pytest | Deterministic risk-engine tests + all three model providers, each with mocked network/SDK calls |
@@ -137,7 +137,7 @@ Full implementation: [`backend/app/risk.py`](../backend/app/risk.py).
 |---|---|---|
 | `mock` | Deterministic stub, zero external dependencies | Default — works today, used for the demo baseline |
 | `ollama` | Local open-weight models (`qwen2.5vl:7b` vision, `qwen3:8b` reasoning) via HTTP | Wired, needs Ollama running locally |
-| `bedrock` | AWS Bedrock-hosted Claude Haiku 4.5, via boto3 | Wired and unit-tested against a mocked client; run twice against live AWS — credentials/auth work, `InvokeModel` still denied, now scoped to a specific missing inference-profile grant (see §10) |
+| `bedrock` | AWS Bedrock-hosted Claude Haiku 4.5, via boto3 | Wired, unit-tested against a mocked client, and confirmed working end to end against live AWS after resolving an inference-profile IAM scoping issue (see §10) |
 
 Every provider implements the same two functions and the same graceful-
 degradation contract: if a model call fails or returns malformed output, it
@@ -159,7 +159,7 @@ Consolidated from throughout this section, for a single reference point:
 | Risk level decided by deterministic code, never the LLM | Patient-safety: a hallucinated risk level is a clinical hazard (§5) |
 | Vision + reasoning behind two swappable functions, one interface | Lets `MODEL_PROVIDER` change (mock/ollama/bedrock) without touching app/DB/frontend code |
 | Start with `mock`, then `ollama`, before `bedrock` | Avoided cloud-billing risk while AWS account/IAM access was unconfirmed |
-| Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments, once the inference-profile IAM grant lands |
+| Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments — confirmed working end to end against live AWS |
 | Every provider degrades to deterministic mock text on failure | Check-in flow — and the demo — never hard-fails on a model-call error |
 | EC2 + Docker Compose over Elastic Beanstalk | Maps directly onto the existing 3-service compose file with no extra `Dockerrun.aws.json` translation layer, given the timebox |
 
@@ -277,15 +277,15 @@ fabricate these ahead of an actual deploy.
 
 ## 10. Challenges
 
-- **AWS IAM access blocked on the org-managed hackathon account — narrowed to
-  a specific missing permission.** The `hackathon-team03` AWS account is
-  centrally managed by the event organizers, not self-service;
-  `iam:CreateAccessKey` returns an explicit deny for team members, so
-  credentials had to be issued rather than self-created. Once credentials
-  were issued and usable (`boto3` authenticates fine — `sts:GetCallerIdentity`
-  and general SDK calls succeed), a live end-to-end test against the deployed
-  backend (`MODEL_PROVIDER=bedrock`) isolated the remaining blocker precisely:
-  every `InvokeModel` call fails with
+- **AWS IAM access blocked on the org-managed hackathon account — now resolved,
+  root-caused to a resource-type distinction in Bedrock's permission model.**
+  The `hackathon-team03` AWS account is centrally managed by the event
+  organizers, not self-service; `iam:CreateAccessKey` returns an explicit deny
+  for team members, so credentials had to be issued rather than self-created.
+  Once credentials were issued and usable (`boto3` authenticates fine —
+  `sts:GetCallerIdentity` and general SDK calls succeed), a live end-to-end
+  test against the deployed backend (`MODEL_PROVIDER=bedrock`) isolated the
+  remaining blocker precisely: every `InvokeModel` call failed with
 
   ```
   AccessDeniedException: User: arn:aws:iam::397753625517:user/hackathon-team03
@@ -294,7 +294,7 @@ fabricate these ahead of an actual deploy.
   because no identity-based policy allows the bedrock:InvokeModel action
   ```
 
-  This is *not* a credentials problem — it's a missing IAM policy on that
+  This was *not* a credentials problem — it was a missing IAM policy on that
   identity. The app's `try/except` degrade-to-mock design (see
   [Section 5](#5-ai-architecture)) meant the check-in flow kept returning 200s
   with plausible-looking output throughout, with the real error only visible
@@ -302,37 +302,43 @@ fabricate these ahead of an actual deploy.
   the AI Usage Disclosure slide as a case where graceful degradation nearly
   masked a real integration bug.
 
-  A minimal policy request has been prepared for organizers at
-  [`deploy/bedrock-invoke-policy.json`](../deploy/bedrock-invoke-policy.json):
-  `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the
-  `us.anthropic.claude-haiku-4-5-20251001-v1:0` inference-profile ARN above.
-
-  **Update — two IAM fixes attempted so far, still blocked, but the
-  diagnosis has narrowed to a specific, well-understood cause.** The first
-  organizer-applied fix denied `InvokeModel` entirely (no scoped resource
-  matched at all). The second fix scoped the grant to a **foundation-model**
-  resource ARN (`arn:aws:bedrock:us-east-2::foundation-model/...`) — but a
-  cross-region inference profile is a *distinct resource type* in Bedrock's
-  permission model from the foundation model it routes to, with its own ARN
+  **Two IAM fixes were needed.** The first organizer-applied fix denied
+  `InvokeModel` entirely (no scoped resource matched at all). The second fix
+  scoped the grant to a **foundation-model** resource ARN
+  (`arn:aws:bedrock:us-east-2::foundation-model/...`) — but a cross-region
+  inference profile is a *distinct resource type* in Bedrock's permission
+  model from the foundation model it routes to, with its own ARN
   (`arn:aws:bedrock:us-east-2:397753625517:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`).
-  Granting `InvokeModel` on the foundation-model ARN does not implicitly
-  grant it on the inference-profile ARN, and Claude Haiku 4.5 in `us-east-2`
-  can only be invoked *through* the `us.`-prefixed cross-region profile, not
-  by calling the foundation model directly — so the second fix, while a step
-  in the right direction, targeted the wrong resource type for how this
-  specific model is exposed in this region. A live end-to-end retest
-  (`MODEL_PROVIDER=bedrock` against the deployed backend, real check-in POST)
-  confirmed this precisely: the exact same `AccessDeniedException`,
-  now naming the inference-profile ARN specifically as the unauthorized
-  resource, not the foundation-model ARN from the first attempt. This is a
-  genuine, if subtle, AWS IAM distinction — not a re-run of the same
-  unresolved problem — and the fix is narrow: add `bedrock:InvokeModel` (and
-  `InvokeModelWithResponseStream`) scoped to that inference-profile ARN specifically.
-  Whichever lands first between this grant and the demo determines whether
-  the demo runs Bedrock live or falls back to Ollama — see the Ollama
-  fallback verification in `backend/tests/test_ollama.py` and the README's
-  "Running with real local models (Ollama)" section, which exists
-  specifically so this blocker doesn't block the demo itself.
+  Granting `InvokeModel` on the foundation-model ARN does not implicitly grant
+  it on the inference-profile ARN, and Claude Haiku 4.5 in `us-east-2` can
+  only be invoked *through* the `us.`-prefixed cross-region profile, not by
+  calling the foundation model directly. A retest after the second fix
+  confirmed the same `AccessDeniedException`, now naming the inference-profile
+  ARN specifically — precise confirmation of the diagnosis, not a new
+  unrelated failure.
+
+  **Resolved: a third grant, scoped to the inference-profile ARN, fixed it.**
+  A live end-to-end retest (`MODEL_PROVIDER=bedrock` against the Docker
+  Compose backend) confirmed both model layers now succeed against real AWS:
+  two separate check-in POSTs, each with a distinct test image and distinct
+  symptoms, both returned real model output with no `[bedrock vision
+  unavailable: ...]` / `[bedrock reasoning unavailable: ...]` fallback
+  markers. The vision layer's `observations` text was specific to each image
+  content (e.g. "Image is a solid red color with no visible wound details" vs.
+  "Simplified illustration of a surgical incision with mild surrounding
+  erythema"), and the rationale/patient message/nurse summary read as
+  generated prose grounded in that check-in's specific symptoms, not
+  templated text. The overall lesson for the AI Usage Disclosure slide: AWS
+  Bedrock's cross-region inference profiles are a genuinely separate IAM
+  resource type from the foundation models they route to, and a permission
+  grant on one does not cover the other — worth knowing before assuming an
+  `AccessDeniedException` means "no access at all" rather than "access to the
+  wrong resource type." `MODEL_PROVIDER` remains `mock` by default in the
+  committed config; switching the demo/production default to `bedrock` is a
+  deliberate team decision, not automatic from this verification passing. See
+  the Ollama fallback verification in `backend/tests/test_ollama.py` and the
+  README's "Running with real local models (Ollama)" section as the
+  standing demo-fallback path regardless.
 - **Keeping risk decisions out of the LLM's hands.** Required deliberately
   separating "structured extraction + language generation" (LLM's job) from
   "the actual triage decision" (deterministic rule engine) — see
@@ -383,9 +389,10 @@ behind a swappable provider interface:
 
 - **Intended production:** AWS Bedrock, **Anthropic Claude Haiku 4.5** — a
   single multimodal model handles both the vision-extraction call and the
-  reasoning call, via `boto3`. Run twice against live AWS — auth/SDK calls
-  succeed, `InvokeModel` still denied pending a scoped inference-profile IAM
-  grant (see §10).
+  reasoning call, via `boto3`. Confirmed working end to end against live AWS
+  (see §10) — `MODEL_PROVIDER` remains `mock` by default in the committed
+  config; flipping the demo/production default to `bedrock` is a separate,
+  deliberate decision.
 - **Local dev / live-demo fallback:** self-hosted **Ollama**, running
   `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) as two separate
   open-weight models.
