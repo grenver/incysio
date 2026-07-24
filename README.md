@@ -68,7 +68,7 @@ Switch with one env var, `MODEL_PROVIDER`:
 |---|---|---|
 | `mock` | deterministic stub, zero external deps | **default — works today, and until AWS access is confirmed** |
 | `ollama` | local open-weight models — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) — via HTTP | wired, tested (incl. graceful-degrade when no server is reachable); local dev / live-demo fallback |
-| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path, blocked on AWS IAM access from hackathon organizers (org-managed account, `iam:CreateAccessKey` denied to team members) |
+| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path — credentials now issued and authenticate fine, but `InvokeModel` is still denied, narrowed to a missing IAM grant on the inference-profile ARN specifically (see [docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)) |
 
 We started **local-first and free** (`mock`, then `ollama`) to avoid any
 cloud-billing risk while account access was unconfirmed. All three providers
@@ -159,12 +159,11 @@ backend container once it's up:
 docker compose exec backend python -m app.seed
 ```
 
-> **Note:** this compose setup has been reviewed line-by-line and its
-> generated SQL/env wiring dry-run tested against a local `uvicorn` process,
-> but has not yet been build-tested against a real Docker daemon in this
-> repo's dev environment (no Docker available there at time of writing). If
-> you hit a build issue running this for real, please fix forward and note
-> it here rather than assuming it's something else.
+> **Note:** this compose setup has been build-tested end to end against a
+> real Docker daemon — `docker compose up --build`, seed, and the full
+> request path through nginx (`/api/health`, `/api/patients`, `/`, and an
+> `/uploads` photo round-trip via a live check-in POST) all verified, plus
+> a clean `docker compose down` / `docker compose up -d --build` cycle.
 
 ## Running with real local models (Ollama) — local dev / demo fallback
 
@@ -196,11 +195,13 @@ uvicorn app.main:app --port 8000 --reload
 ```
 
 **Status:** implemented and unit-tested against a mocked `boto3` client
-(`backend/tests/test_bedrock.py`), but not yet run against live AWS — blocked
-on IAM/SSO access from the hackathon organizers (see
-[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)).
-Also requires Bedrock model access for Claude Haiku 4.5 to be enabled on the
-`hackathon-team03` account in `us-east-2` before this will work.
+(`backend/tests/test_bedrock.py`), and now run twice against live AWS.
+Credentials are issued and authenticate fine (`sts:GetCallerIdentity` and
+general SDK calls succeed), but `InvokeModel` is still denied — narrowed to
+a missing IAM grant on the inference-profile ARN specifically, not the
+foundation-model ARN the org's second fix targeted (see
+[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)
+for the exact error and ARN).
 
 ---
 
