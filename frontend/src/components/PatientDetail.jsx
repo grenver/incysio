@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCheckins, listAlerts, acknowledgeAlert } from "../api";
 import RiskBadge from "./RiskBadge";
 import RiskGauge from "./RiskGauge";
+import RiskLevelsInfo from "./RiskLevelsInfo";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
 import CheckinHistoryTable from "./CheckinHistoryTable";
@@ -77,6 +78,7 @@ export default function PatientDetail({ patient, onBack }) {
           )}
         </div>
         <WatchlistTags procedure={patient.procedure} />
+        <RiskLevelsInfo />
 
         {openAlert && (
           <button className="ack-button" onClick={onAcknowledge} disabled={acking}>

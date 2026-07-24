@@ -4,6 +4,7 @@ import RiskBadge from "./RiskBadge";
 import PatientDetail from "./PatientDetail";
 import Spinner from "./Spinner";
 import Avatar from "./Avatar";
+import RiskLevelsInfo from "./RiskLevelsInfo";
 
 function fmtWhen(s) {
   if (!s) return "—";
@@ -105,6 +106,7 @@ export default function NurseDashboard() {
           </button>
         </div>
       </div>
+      <RiskLevelsInfo />
 
       {topAlert && (
         <div
