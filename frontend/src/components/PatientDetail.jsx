@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
+import PainTrendChart from "./PainTrendChart";
 
 function fmtDate(s) {
   return new Date(s).toLocaleDateString(undefined, {
@@ -55,6 +56,8 @@ export default function PatientDetail({ patient, onBack }) {
           </div>
         )}
       </div>
+
+      {checkins.length > 1 && <PainTrendChart checkins={checkins} />}
 
       <div className="card">
         <h3>Photo timeline · redness trend</h3>
