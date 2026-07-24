@@ -41,8 +41,8 @@ This targets surgical site infection / readmission risk — a real clinical prob
 - **Vision layer:** a vision-capable model reads the wound photo and returns structured findings — redness spread, swelling, discharge presence, wound-edge separation, confidence score.
 - This is a genuine multi-model architecture, not just calling one API twice — worth stating explicitly on the AI Usage Disclosure slide.
 
-### Current phase: free/local-first
-We are **starting with local, free, open-weight models via Ollama** to avoid any AWS billing risk while account/billing status with organizers is unconfirmed:
+### Current phase: local-first, AWS credits now confirmed
+We started with local, free, open-weight models via Ollama to avoid AWS billing risk while account/billing status was unconfirmed. **The `hackathon-team03` AWS account is an organizer-funded account with hackathon credits**, so Bedrock usage is now cleared for cost — no need to re-confirm before wiring it up.
 - Chat/reasoning: `qwen3:8b` (or similar) via Ollama, local HTTP API at `http://localhost:11434`
 - Vision: `qwen2.5vl:7b` (or similar) via Ollama
 
@@ -50,9 +50,7 @@ We are **starting with local, free, open-weight models via Ollama** to avoid any
 - `analyze_wound_photo(image) -> structured findings`
 - `synthesize_risk(vision_output, symptoms) -> risk level, rationale, patient message, nurse summary`
 
-This lets us swap the backend later (e.g. to AWS Bedrock's `qwen.qwen3-vl-235b-a22b-instruct` for higher-quality vision, or Claude for the reasoning layer) without touching app logic, database, or frontend. Do not hardcode a specific model/provider outside these two functions.
-
-**Do not integrate paid cloud model APIs (Bedrock, OpenAI, etc.) without an explicit go-ahead** — confirm with the user first, since this is a live cost decision pending organizer confirmation.
+This lets us swap the backend later (e.g. to AWS Bedrock's `qwen.qwen3-vl-235b-a22b-instruct` for higher-quality vision, or Claude for the reasoning layer) without touching app logic, database, or frontend. Do not hardcode a specific model/provider outside these two functions. Given the credits, moving to Bedrock sooner (rather than only as a late swap) is reasonable if it strengthens the AI Utilization story — flag it as a deliberate choice when it happens.
 
 ## Tech stack
 
