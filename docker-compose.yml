@@ -58,8 +58,12 @@ services:
     build: ./frontend
     depends_on:
       - backend
+    # Host port 80, not 5173 -- 5173 is the *Vite dev server* port used by
+    # `npm run dev` (see README Quick start), a separate path from this
+    # Dockerized nginx stack. Matches the EC2 security-group / README
+    # Deployment guidance of hitting the instance on port 80 directly.
     ports:
-      - "5173:80"
+      - "80:80"
 
 volumes:
   pgdata:
