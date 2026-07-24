@@ -3,16 +3,26 @@
 # full docker-compose stack (db + backend + frontend).
 #
 # Assumes:
-#   - Instance has an IAM role attached with bedrock:InvokeModel permission
-#     (so MODEL_PROVIDER=bedrock works with no static keys on the box).
+#   - Instance has an IAM role attached with the bedrock:InvokeModel
+#     permission -- that's the only Bedrock action bedrock.py calls
+#     (synchronous InvokeModel, no streaming), so it's necessary and
+#     currently sufficient. If S3 photo storage or CloudWatch logging are
+#     added later (see docs/confluence-draft.md Future Enhancements), the
+#     role will need s3:PutObject/GetObject and/or logs:PutLogEvents too --
+#     revisit this comment then.
 #   - REPO_URL below is set correctly, and repo is public or the instance
 #     has git credentials configured another way.
-#   - Security group allows inbound 80 (frontend) and optionally 8000
-#     (backend API, for direct debugging).
+#   - Security group allows inbound 80 (frontend, matches docker-compose.yml's
+#     "80:80" mapping) and optionally 8000 (backend API, for direct debugging).
 #
 # Customize env vars in /opt/postop/.env after first boot, then:
 #   cd /opt/postop && docker compose up -d --build
 
+# NOTE: this script has been reviewed line-by-line against the repo but not
+# run against a real EC2 box (no AWS access yet). The `dnf install docker`
+# package availability and the docker-compose CLI-plugin release URL are the
+# two steps most likely to only fail on real Amazon Linux 2023 -- worth a
+# dry run on an actual instance before relying on this for the demo.
 set -euxo pipefail
 
 dnf update -y
