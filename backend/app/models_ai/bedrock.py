@@ -57,6 +57,21 @@ def _bedrock_client():
     return _client
 
 
+def _detect_media_type(image_bytes: bytes) -> str:
+    """Sniff actual image format from magic bytes rather than assuming JPEG --
+    Bedrock/Claude rejects (or silently misreads) an image whose declared
+    media_type doesn't match its real encoding."""
+    if image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image_bytes.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if image_bytes[0:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    return "image/jpeg"  # reasonable fallback, matches prior hardcoded behavior
+
+
 def _extract_json(text: str) -> dict:
     """Bedrock/Claude has no Ollama-style format=json flag, so pull the
     first {...} block out of the response defensively."""
@@ -90,7 +105,7 @@ def analyze_wound_photo(image_bytes: bytes) -> VisionFindings:
         content = [
             {
                 "type": "image",
-                "source": {"type": "base64", "media_type": "image/jpeg", "data": b64},
+                "source": {"type": "base64", "media_type": _detect_media_type(image_bytes), "data": b64},
             },
             {"type": "text", "text": _VISION_PROMPT},
         ]
