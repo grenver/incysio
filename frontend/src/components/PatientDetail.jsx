@@ -3,6 +3,7 @@ import { getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
+import Spinner from "./Spinner";
 import { recoveryDay } from "../recoveryDay";
 
 function fmtDate(s) {
@@ -48,7 +49,15 @@ export default function PatientDetail({ patient, onBack }) {
         </div>
         <WatchlistTags procedure={patient.procedure} />
 
-        {loading && <p className="muted">Loading…</p>}
+        {loading && <Spinner label="Loading check-in history…" />}
+        {!loading && checkins.length === 0 && (
+          <div className="empty-state">
+            <p className="muted">
+              No check-ins yet. This patient hasn't submitted a daily
+              check-in — nothing to review until they do.
+            </p>
+          </div>
+        )}
 
         {latest && (
           <div className={`result result-${latest.risk_level}`}>
@@ -65,6 +74,7 @@ export default function PatientDetail({ patient, onBack }) {
 
       {checkins.length > 1 && <PainTrendChart checkins={checkins} />}
 
+      {checkins.length > 0 && (
       <div className="card">
         <h3>Photo timeline · redness trend</h3>
         <div className="timeline">
@@ -98,6 +108,7 @@ export default function PatientDetail({ patient, onBack }) {
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { submitCheckin } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
+import Toast from "./Toast";
 import { recoveryDay } from "../recoveryDay";
 
 export default function CheckinForm({ patient }) {
@@ -15,6 +16,7 @@ export default function CheckinForm({ patient }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
 
   function onPhoto(e) {
     const f = e.target.files?.[0] || null;
@@ -37,6 +39,7 @@ export default function CheckinForm({ patient }) {
       };
       const res = await submitCheckin(patient.id, symptoms, photo);
       setResult(res);
+      setToast("Check-in submitted successfully.");
     } catch (err) {
       setError(err.message || "Something went wrong");
     } finally {
@@ -132,6 +135,7 @@ export default function CheckinForm({ patient }) {
           )}
         </div>
       )}
+      <Toast message={toast} onDone={() => setToast(null)} />
     </div>
   );
 }

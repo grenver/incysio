@@ -134,6 +134,24 @@ body {
 
 .empty-state { padding: 32px; text-align: center; background: var(--card); border: 1px dashed var(--border); border-radius: 12px; }
 
+/* spinner */
+.spinner-wrap { display: flex; align-items: center; gap: 10px; padding: 24px 0; justify-content: center; }
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--brand);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* toast */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 10px;
+  font-weight: 600; font-size: 14px; box-shadow: var(--shadow); z-index: 100;
+  animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
 .patient-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
 .patient-table th { text-align: left; padding: 12px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); }
 .patient-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); }

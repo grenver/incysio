@@ -3,6 +3,7 @@ import { listPatients } from "./api";
 import CheckinForm from "./components/CheckinForm";
 import NurseDashboard from "./components/NurseDashboard";
 import LoginScreen from "./components/LoginScreen";
+import Spinner from "./components/Spinner";
 
 // Mock auth only: a login screen is cosmetic and routes into the same
 // simple role switch underneath. No real accounts for the MVP.
@@ -11,11 +12,13 @@ export default function App() {
   const [role, setRole] = useState("patient"); // "patient" | "nurse"
   const [patients, setPatients] = useState([]);
   const [patientId, setPatientId] = useState(null);
+  const [patientsLoading, setPatientsLoading] = useState(true);
 
   useEffect(() => {
     listPatients().then((p) => {
       setPatients(p);
       if (p.length) setPatientId(p[p.length - 1].id);
+      setPatientsLoading(false);
     });
   }, []);
 
@@ -64,7 +67,9 @@ export default function App() {
       </header>
 
       <main className="content">
-        {role === "patient" ? (
+        {patientsLoading ? (
+          <Spinner label="Loading…" />
+        ) : role === "patient" ? (
           <div className="patient-view">
             <label className="patient-picker muted small">
               Signed in as (mock):{" "}

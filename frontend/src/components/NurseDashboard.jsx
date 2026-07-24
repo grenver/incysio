@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listPatients } from "../api";
 import RiskBadge from "./RiskBadge";
 import PatientDetail from "./PatientDetail";
+import Spinner from "./Spinner";
 
 function fmtWhen(s) {
   if (!s) return "—";
@@ -75,7 +76,7 @@ export default function NurseDashboard() {
         </div>
       )}
 
-      {loading && <p className="muted">Loading patients…</p>}
+      {loading && <Spinner label="Loading patients…" />}
       {!loading && patients.length === 0 && (
         <div className="empty-state">
           <p className="muted">No patients yet.</p>
