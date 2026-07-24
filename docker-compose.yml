@@ -1,7 +1,12 @@
-# Postgres for local dev / demo. The backend connects via:
-#   DATABASE_URL=postgresql+psycopg://postop:postop@localhost:5432/postop
+# Full local stack: Postgres + backend + frontend.
 #
-#   docker compose up -d db
+#   docker compose up -d db          # just Postgres, for local `uvicorn --reload` dev
+#   docker compose up                # everything, container-to-container
+#
+# MODEL_PROVIDER/AWS_REGION/BEDROCK_MODEL_ID/OLLAMA_* are read from a .env
+# file (see backend/.env.example) -- never hardcode real values here or
+# commit a real .env. Switching providers is just an env var change; no
+# code or compose changes needed.
 services:
   db:
     image: postgres:16
@@ -19,5 +24,38 @@ services:
       timeout: 3s
       retries: 5
 
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://postop:postop@db:5432/postop
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+      AWS_REGION: ${AWS_REGION:-us-east-2}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-us.anthropic.claude-haiku-4-5-20251001-v1:0}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-qwen2.5vl:7b}
+      OLLAMA_REASONING_MODEL: ${OLLAMA_REASONING_MODEL:-qwen3:8b}
+      UPLOAD_DIR: /app/uploads
+      # AWS credentials for the bedrock provider come from the environment
+      # (e.g. AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY/AWS_SESSION_TOKEN in
+      # your shell or .env) via the standard boto3 chain -- never commit them.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
 volumes:
   pgdata:
+  uploads:
