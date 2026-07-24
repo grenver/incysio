@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { submitCheckin } from "../api";
-import RiskBadge from "./RiskBadge";
+import RiskGauge from "./RiskGauge";
 import WatchlistTags from "./WatchlistTags";
 import Toast from "./Toast";
 import AskChatBox from "./AskChatBox";
@@ -132,8 +132,8 @@ export default function CheckinForm({ patient }) {
         <div className={`result result-${result.risk_level}`}>
           <div className="result-head">
             <span>Assessment</span>
-            <RiskBadge level={result.risk_level} score={result.risk_score} />
           </div>
+          <RiskGauge level={result.risk_level} score={result.risk_score} />
           <p className="patient-message">{result.patient_message}</p>
           {result.risk_level !== "low" && (
             <p className="muted small">

@@ -106,6 +106,17 @@ body {
 .risk-medium { background: var(--medium); }
 .risk-high { background: var(--high); }
 
+/* risk gauge */
+.risk-gauge { position: relative; width: 180px; margin: 0 auto; }
+.risk-gauge-svg { width: 100%; display: block; }
+.risk-gauge-arc { transition: stroke-dashoffset 0.8s ease-out, stroke 0.5s ease; }
+.risk-gauge-label {
+  position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%);
+  text-align: center; display: flex; flex-direction: column; align-items: center;
+}
+.risk-gauge-score { font-size: 32px; font-weight: 800; line-height: 1; }
+.risk-gauge-level { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: 0.05em; margin-top: 2px; }
+
 /* result */
 .result { margin-top: 18px; padding: 16px; border-radius: 10px; border-left: 4px solid var(--muted); background: var(--bg); }
 .result-low { border-color: var(--low); }
@@ -186,7 +197,7 @@ body {
 }
 
 /* detail */
-.detail-head { display: flex; align-items: flex-start; justify-content: space-between; }
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
 .ack-button {
   margin-top: 12px; padding: 8px 16px; background: var(--brand); color: #fff;

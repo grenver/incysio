@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCheckins, listAlerts, acknowledgeAlert } from "../api";
 import RiskBadge from "./RiskBadge";
+import RiskGauge from "./RiskGauge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
 import CheckinHistoryTable from "./CheckinHistoryTable";
@@ -72,7 +73,7 @@ export default function PatientDetail({ patient, onBack }) {
             </p>
           </div>
           {latest && (
-            <RiskBadge level={latest.risk_level} score={latest.risk_score} />
+            <RiskGauge level={latest.risk_level} score={latest.risk_score} />
           )}
         </div>
         <WatchlistTags procedure={patient.procedure} />
