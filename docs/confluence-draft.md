@@ -306,21 +306,33 @@ fabricate these ahead of an actual deploy.
   [`deploy/bedrock-invoke-policy.json`](../deploy/bedrock-invoke-policy.json):
   `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the
   `us.anthropic.claude-haiku-4-5-20251001-v1:0` inference-profile ARN above.
-  Because this is a **cross-region inference profile** (the `us.` prefix routes
-  the request to whichever of `us-east-1` / `us-east-2` / `us-west-2` has
-  capacity), AWS documents that the calling identity also needs
-  `bedrock:InvokeModel` on the underlying regional foundation-model ARNs the
-  profile can route to, not just the profile ARN itself — the drafted policy
-  includes both. Flagging this as unverified against AWS's current published
-  behavior for this specific model: it's based on documented cross-region
-  inference profile behavior in general, not confirmed by a successful call
-  yet, so the actual permission set organizers need to grant could turn out
-  to be narrower (profile ARN only) or need adjusting once tested. Whichever
-  lands first between this policy grant and the demo determines whether the
-  demo runs Bedrock live or falls back to Ollama — see the Ollama fallback
-  verification in `backend/tests/test_ollama.py` and the README's "Running
-  with real local models (Ollama)" section, which exists specifically so this
-  blocker doesn't block the demo itself.
+
+  **Update — two IAM fixes attempted so far, still blocked, but the
+  diagnosis has narrowed to a specific, well-understood cause.** The first
+  organizer-applied fix denied `InvokeModel` entirely (no scoped resource
+  matched at all). The second fix scoped the grant to a **foundation-model**
+  resource ARN (`arn:aws:bedrock:us-east-2::foundation-model/...`) — but a
+  cross-region inference profile is a *distinct resource type* in Bedrock's
+  permission model from the foundation model it routes to, with its own ARN
+  (`arn:aws:bedrock:us-east-2:397753625517:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`).
+  Granting `InvokeModel` on the foundation-model ARN does not implicitly
+  grant it on the inference-profile ARN, and Claude Haiku 4.5 in `us-east-2`
+  can only be invoked *through* the `us.`-prefixed cross-region profile, not
+  by calling the foundation model directly — so the second fix, while a step
+  in the right direction, targeted the wrong resource type for how this
+  specific model is exposed in this region. A live end-to-end retest
+  (`MODEL_PROVIDER=bedrock` against the deployed backend, real check-in POST)
+  confirmed this precisely: the exact same `AccessDeniedException`,
+  now naming the inference-profile ARN specifically as the unauthorized
+  resource, not the foundation-model ARN from the first attempt. This is a
+  genuine, if subtle, AWS IAM distinction — not a re-run of the same
+  unresolved problem — and the fix is narrow: add `bedrock:InvokeModel` (and
+  `InvokeModelWithResponseStream`) scoped to that inference-profile ARN specifically.
+  Whichever lands first between this grant and the demo determines whether
+  the demo runs Bedrock live or falls back to Ollama — see the Ollama
+  fallback verification in `backend/tests/test_ollama.py` and the README's
+  "Running with real local models (Ollama)" section, which exists
+  specifically so this blocker doesn't block the demo itself.
 - **Keeping risk decisions out of the LLM's hands.** Required deliberately
   separating "structured extraction + language generation" (LLM's job) from
   "the actual triage decision" (deterministic rule engine) — see
