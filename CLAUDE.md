@@ -35,22 +35,27 @@ Patients recovering from surgery do a **daily check-in**: upload a photo of thei
 
 This targets surgical site infection / readmission risk — a real clinical problem — and is more technically interesting and demoable than a generic chatbot.
 
-## AI architecture (the "two-model story")
+## AI architecture (the "two-layer story")
 
-- **Reasoning/orchestration layer:** LLM combines the vision model's structured findings with the symptom form, produces a risk level (low/medium/high) with rationale, writes the patient-facing message and nurse-facing summary.
 - **Vision layer:** a vision-capable model reads the wound photo and returns structured findings — redness spread, swelling, discharge presence, wound-edge separation, confidence score.
-- This is a genuine multi-model architecture, not just calling one API twice — worth stating explicitly on the AI Usage Disclosure slide.
+- **Reasoning/orchestration layer:** an LLM combines those structured findings with the symptom form, produces a risk level (low/medium/high) with rationale, writes the patient-facing message and nurse-facing summary. The low/medium/high decision itself comes from a deterministic rule engine (`backend/app/risk.py`), not the LLM — a hallucinated risk level is a clinical hazard, so escalation stays auditable and testable. The LLM only writes the language.
+- Two distinct model calls with two distinct jobs, not one API called twice — worth stating explicitly on the AI Usage Disclosure slide, regardless of which provider answers each call.
 
-### Current phase: local-first, AWS credits now confirmed
-We started with local, free, open-weight models via Ollama to avoid AWS billing risk while account/billing status was unconfirmed. **The `hackathon-team03` AWS account is an organizer-funded account with hackathon credits**, so Bedrock usage is now cleared for cost — no need to re-confirm before wiring it up.
-- Chat/reasoning: `qwen3:8b` (or similar) via Ollama, local HTTP API at `http://localhost:11434`
-- Vision: `qwen2.5vl:7b` (or similar) via Ollama
+### Intended production provider: AWS Bedrock (Claude Haiku 4.5)
+**Claude Haiku 4.5, via AWS Bedrock (`boto3`), is the intended production model for both layers** — a single multimodal model handles the vision-extraction call and the reasoning call. The `hackathon-team03` AWS account (`us-east-2`) is organizer-funded with hackathon credits, so Bedrock usage is cleared for cost.
+
+**Current blocker:** the account is org-managed — `iam:CreateAccessKey` is explicitly denied for team members, so we're waiting on organizers for IAM/SSO access or issued credentials. The Bedrock provider (`backend/app/models_ai/bedrock.py`) is fully implemented and unit-tested against a mocked boto3 client, but has not yet been run against live AWS.
+
+### Local dev / demo fallback: Ollama
+Ollama (`qwen2.5vl:7b` for vision, `qwen3:8b` for reasoning, local HTTP API at `http://localhost:11434`) is the **local development and demo-fallback path** — used for offline dev and as the live-demo backup if Bedrock access doesn't land before the demo. It is not the intended production path.
+
+`MODEL_PROVIDER` still **defaults to `mock`** (deterministic, zero external deps) pending confirmed AWS access — do not flip the default away from `mock` without the user's go-ahead, since only they know when Bedrock credentials are actually usable.
 
 **Design constraint: keep model calls behind a thin interface**, e.g.:
 - `analyze_wound_photo(image) -> structured findings`
 - `synthesize_risk(vision_output, symptoms) -> risk level, rationale, patient message, nurse summary`
 
-This lets us swap the backend later (e.g. to AWS Bedrock's `qwen.qwen3-vl-235b-a22b-instruct` for higher-quality vision, or Claude for the reasoning layer) without touching app logic, database, or frontend. Do not hardcode a specific model/provider outside these two functions. Given the credits, moving to Bedrock sooner (rather than only as a late swap) is reasonable if it strengthens the AI Utilization story — flag it as a deliberate choice when it happens.
+This is what lets `MODEL_PROVIDER` switch between `mock` / `ollama` / `bedrock` without touching app logic, database, or frontend. Do not hardcode a specific model/provider outside these two functions.
 
 ## Tech stack
 
@@ -58,7 +63,7 @@ This lets us swap the backend later (e.g. to AWS Bedrock's `qwen.qwen3-vl-235b-a
 - **Backend:** FastAPI (or Node/Express)
 - **Database:** Postgres — tables: `patients`, `checkins` (photo_url, symptoms, vision_output JSON, risk_score, ai_summary, timestamp), `alerts`
 - **Storage:** S3 for wound photos (once deployed to AWS)
-- **Deployment target:** AWS — Elastic Beanstalk or a single EC2 instance (fastest path, prioritize working over elegant given the time box)
+- **Deployment target:** AWS — single EC2 instance running the Dockerized stack via `docker compose` (chosen over Elastic Beanstalk's multi-container platform for simplicity given the time box; see `deploy/ec2-user-data.sh` and README § Deployment)
 
 ## MVP scope (given ~1.5 dev days)
 
