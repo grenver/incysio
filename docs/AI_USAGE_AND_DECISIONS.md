@@ -1,7 +1,8 @@
 # AI Usage & Design Decisions (living doc)
 
-Feeds the **required AI Usage Disclosure slide** and the Confluence technical
-docs. Add to this as we build — don't reconstruct it at the deadline.
+Feeds the **required AI Usage Disclosure slide** and
+[docs/TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md). Add to this as
+we build — don't reconstruct it at the deadline.
 
 ## How AI is used *inside the product* (the two-model story)
 

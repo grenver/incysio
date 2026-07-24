@@ -1,11 +1,14 @@
-# Post-Op Recovery Assistant — Confluence Technical Docs (Draft)
+# Post-Op Recovery Assistant — Technical Documentation
 
 **Interon GenAI Hackathon 2026 · Team-03 · Theme: AI for Healthcare Innovation**
 
-> Draft for the required Confluence technical documentation deliverable. Content is
-> pulled from [README.md](../README.md) and [CLAUDE.md](../CLAUDE.md) and restructured
-> into the sections required by the participant guide. Fill in the `TODO` markers
-> before final submission (deployment URL/creds, screenshots, challenges log).
+> The required technical documentation deliverable (problem statement, solution
+> overview, system architecture, tech stack, AI architecture, database design,
+> APIs, deployment guide, challenges, future enhancements — per the participant
+> guide). Content is pulled from [README.md](../README.md) and
+> [CLAUDE.md](../CLAUDE.md) and restructured into these sections. Fill in the
+> `TODO` markers before final submission (deployment URL/creds, screenshots,
+> challenges log).
 
 ---
 
@@ -377,7 +380,7 @@ fabricate these ahead of an actual deploy.
 
 ## 12. AI Usage Summary
 
-This section is the Confluence-upload-ready summary of AI usage on this
+This section is the submission-ready summary of AI usage on this
 project — distinct from the teammate-owned presentation slide's AI Usage
 Disclosure, and distinct from [Section 5](#5-ai-architecture)'s technical
 architecture writeup. Two separate categories of AI use:
@@ -432,5 +435,5 @@ organizers throughout — see §10.
 ---
 
 *TODO before final submission: fill in deployment URL/credentials, verify all
-`TODO` markers above are resolved, and cross-check this draft against the
-current README.md / CLAUDE.md for drift before copying into Confluence.*
+`TODO` markers above are resolved, and cross-check this doc against the
+current README.md / CLAUDE.md for drift before submitting.*

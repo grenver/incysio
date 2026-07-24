@@ -86,7 +86,7 @@ end, not yet run on AWS."
 
 Update 2: Bedrock itself is now confirmed working end to end against live
 AWS — the earlier `AccessDeniedException` on `InvokeModel` (see
-`docs/confluence-draft.md` § Challenges) is resolved after two organizer IAM
+`docs/TECHNICAL_DOCUMENTATION.md` § Challenges) is resolved after two organizer IAM
 fixes, the second correctly scoping the grant to the cross-region
 inference-profile ARN rather than the foundation-model ARN. Verified with
 `MODEL_PROVIDER=bedrock` against the Docker Compose backend: two separate

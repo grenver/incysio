@@ -9,7 +9,7 @@
 - **Required deliverables:**
   1. GitHub repo — source code, README, build instructions (must be committed before deadline)
   2. Working application, deployed to AWS if possible (URL + login creds + demo instructions)
-  3. Confluence technical docs — problem statement, solution overview, system architecture, tech stack, AI architecture, database design, APIs, deployment guide, challenges, future enhancements
+  3. Technical documentation — problem statement, solution overview, system architecture, tech stack, AI architecture, database design, APIs, deployment guide, challenges, future enhancements. Confluence is no longer used for this hackathon; docs live at `docs/TECHNICAL_DOCUMENTATION.md` on GitHub (exact submission destination — portal vs. GitHub — still to be confirmed with organizers)
   4. Presentation, 10-12 slides, **must include a required AI Usage Disclosure slide** (tools used, how AI assisted, key prompts/workflows, lessons learned — judges evaluate *how effectively* AI was used, not whether)
   5. Live demo
 
@@ -44,7 +44,7 @@ This targets surgical site infection / readmission risk — a real clinical prob
 ### Intended production provider: AWS Bedrock (Claude Haiku 4.5)
 **Claude Haiku 4.5, via AWS Bedrock (`boto3`), is the intended production model for both layers** — a single multimodal model handles the vision-extraction call and the reasoning call. The `hackathon-team03` AWS account (`us-east-2`) is organizer-funded with hackathon credits, so Bedrock usage is cleared for cost.
 
-**Current blocker:** credentials are issued and authenticate fine (`sts:GetCallerIdentity` and general SDK calls succeed), but `bedrock:InvokeModel` is still denied. Two IAM fixes so far: the first denied everything, the second scoped the grant to a foundation-model ARN — but Claude Haiku 4.5 in `us-east-2` is only invokable through the cross-region inference-profile ARN (`inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`), a distinct resource type needing its own grant. See `docs/confluence-draft.md` § Challenges for the exact error and the policy request sent back to organizers. The Bedrock provider (`backend/app/models_ai/bedrock.py`) is fully implemented and unit-tested against a mocked boto3 client, and has now been verified end-to-end against live AWS up to this IAM boundary.
+**Current blocker:** credentials are issued and authenticate fine (`sts:GetCallerIdentity` and general SDK calls succeed), but `bedrock:InvokeModel` is still denied. Two IAM fixes so far: the first denied everything, the second scoped the grant to a foundation-model ARN — but Claude Haiku 4.5 in `us-east-2` is only invokable through the cross-region inference-profile ARN (`inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`), a distinct resource type needing its own grant. See `docs/TECHNICAL_DOCUMENTATION.md` § Challenges for the exact error and the policy request sent back to organizers. The Bedrock provider (`backend/app/models_ai/bedrock.py`) is fully implemented and unit-tested against a mocked boto3 client, and has now been verified end-to-end against live AWS up to this IAM boundary.
 
 ### Local dev / demo fallback: Ollama
 Ollama (`qwen2.5vl:7b` for vision, `qwen3:8b` for reasoning, local HTTP API at `http://localhost:11434`) is the **local development and demo-fallback path** — used for offline dev and as the live-demo backup if Bedrock access doesn't land before the demo. It is not the intended production path.
@@ -78,5 +78,5 @@ Build in this order:
 ## Reminders for every session
 
 - Keep commits frequent and pushed to `Team-03` throughout, not batched at the end
-- Track open questions / AI usage decisions as they happen — needed for the required disclosure slide and Confluence docs later
+- Track open questions / AI usage decisions as they happen — needed for the required disclosure slide and `docs/TECHNICAL_DOCUMENTATION.md` later
 - Flag any point where a design choice trades off against a judging category (e.g. simplicity vs. Technical Architecture score) so the team can decide deliberately

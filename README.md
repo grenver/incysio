@@ -15,6 +15,10 @@ This targets **surgical site infection (SSI) and readmission risk** — a real,
 costly clinical problem — with an experience that is demoable and genuinely
 useful, not a generic chatbot.
 
+📄 **[Full technical documentation](docs/TECHNICAL_DOCUMENTATION.md)** —
+problem statement, architecture, AI design, database schema, APIs,
+deployment guide, challenges, and future enhancements.
+
 ---
 
 ## The two-layer AI architecture
@@ -68,7 +72,7 @@ Switch with one env var, `MODEL_PROVIDER`:
 |---|---|---|
 | `mock` | deterministic stub, zero external deps | **default — works today, and until AWS access is confirmed** |
 | `ollama` | local open-weight models — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) — via HTTP | wired, tested (incl. graceful-degrade when no server is reachable); local dev / live-demo fallback |
-| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path — credentials now issued and authenticate fine, but `InvokeModel` is still denied, narrowed to a missing IAM grant on the inference-profile ARN specifically (see [docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)) |
+| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path — credentials now issued and authenticate fine, but `InvokeModel` is still denied, narrowed to a missing IAM grant on the inference-profile ARN specifically (see [docs/TECHNICAL_DOCUMENTATION.md § Challenges](docs/TECHNICAL_DOCUMENTATION.md#10-challenges)) |
 
 We started **local-first and free** (`mock`, then `ollama`) to avoid any
 cloud-billing risk while account access was unconfirmed. All three providers
@@ -88,7 +92,7 @@ since it never depends on the LLM in the first place (see above).
 - **Models:** AWS Bedrock — Anthropic **Claude Haiku 4.5** via `boto3` (intended production); Ollama — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) (local dev / demo fallback); deterministic `mock` provider (default)
 - **Containerization:** Docker + Docker Compose (backend, frontend, Postgres); frontend served by **nginx**, reverse-proxying `/api` and `/uploads` to the backend container
 - **Testing:** pytest (backend — deterministic risk engine + all three model providers, each with mocked network/SDK calls)
-- **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#12-ai-usage-summary) for how it was used
+- **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/TECHNICAL_DOCUMENTATION.md § AI Usage Summary](docs/TECHNICAL_DOCUMENTATION.md#12-ai-usage-summary) for how it was used
 
 ---
 
@@ -200,7 +204,7 @@ Credentials are issued and authenticate fine (`sts:GetCallerIdentity` and
 general SDK calls succeed), but `InvokeModel` is still denied — narrowed to
 a missing IAM grant on the inference-profile ARN specifically, not the
 foundation-model ARN the org's second fix targeted (see
-[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)
+[docs/TECHNICAL_DOCUMENTATION.md § Challenges](docs/TECHNICAL_DOCUMENTATION.md#10-challenges)
 for the exact error and ARN).
 
 ---
@@ -253,7 +257,7 @@ frontend/
 deploy/
   ec2-user-data.sh     EC2 bootstrap script (Docker + Compose + clone + up)
 docs/
-  confluence-draft.md          Confluence technical docs draft (10 sections)
+  TECHNICAL_DOCUMENTATION.md   required technical documentation deliverable (12 sections)
   architecture-walkthrough.md  internal Q&A prep notes
   demo-script.md                live-demo runbook
 docker-compose.yml     full local stack: Postgres + backend + frontend
@@ -306,7 +310,7 @@ publish these ahead of an actual deploy.
 
 **Major libraries/frameworks:** FastAPI, SQLAlchemy, `psycopg`, `boto3`, `httpx`, `pydantic`/`pydantic-settings`, pytest (backend) · React, Vite (frontend) · PostgreSQL, nginx, Docker/Docker Compose (infra).
 
-**Development tool disclosure:** this codebase was built with substantial assistance from **Claude Code** (Anthropic's CLI coding agent) — used for implementation, the Bedrock/Ollama provider code and their test suites, Docker/deployment scaffolding, and this documentation. This is distinct from the *runtime* AI models listed above (which the deployed app itself calls); see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#12-ai-usage-summary) for more detail, and the team's presentation deck for the full required AI Usage Disclosure.
+**Development tool disclosure:** this codebase was built with substantial assistance from **Claude Code** (Anthropic's CLI coding agent) — used for implementation, the Bedrock/Ollama provider code and their test suites, Docker/deployment scaffolding, and this documentation. This is distinct from the *runtime* AI models listed above (which the deployed app itself calls); see [docs/TECHNICAL_DOCUMENTATION.md § AI Usage Summary](docs/TECHNICAL_DOCUMENTATION.md#12-ai-usage-summary) for more detail, and the team's presentation deck for the full required AI Usage Disclosure.
 
 ## Safety & data notes
 

@@ -7,7 +7,7 @@
 #     permission -- that's the only Bedrock action bedrock.py calls
 #     (synchronous InvokeModel, no streaming), so it's necessary and
 #     currently sufficient. If S3 photo storage or CloudWatch logging are
-#     added later (see docs/confluence-draft.md Future Enhancements), the
+#     added later (see docs/TECHNICAL_DOCUMENTATION.md Future Enhancements), the
 #     role will need s3:PutObject/GetObject and/or logs:PutLogEvents too --
 #     revisit this comment then.
 #   - REPO_URL below is set correctly, and repo is public or the instance
