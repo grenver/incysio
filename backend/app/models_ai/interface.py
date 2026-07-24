@@ -6,7 +6,7 @@ functions and never learn which provider answered.
 from __future__ import annotations
 
 from ..config import settings
-from .schemas import RiskResult, VisionFindings
+from .schemas import AskResult, RiskResult, VisionFindings
 
 
 def analyze_wound_photo(image_bytes: bytes) -> VisionFindings:
@@ -34,11 +34,15 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
     return backend.synthesize_risk(vision, symptoms)
 
 
-def ask_question(patient_context: dict, question: str) -> str:
+def ask_question(patient_context: dict, question: str) -> AskResult:
     """Free-text Q&A: answer a patient's question about their recovery,
-    grounded in their own check-in history. Plain-language only -- no
-    diagnosis, no risk-level authority (that stays in risk.py regardless of
-    what this call returns)."""
+    grounded in their own check-in history *and* their discharge
+    instructions (direct context injection -- see providers for why this
+    isn't a vector-DB RAG setup). Plain-language only -- no diagnosis, no
+    risk-level authority (that stays in risk.py regardless of what this call
+    returns). concern_flag is the LLM's own read of whether the question
+    itself needs a nurse's eyes; the caller (main.py) is what actually acts
+    on it, deterministically -- this function never notifies anyone itself."""
     provider = settings.model_provider.lower()
     if provider == "ollama":
         from . import ollama as backend

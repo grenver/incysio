@@ -19,7 +19,7 @@ import httpx
 from ..config import settings
 from ..risk import score_risk
 from . import mock
-from .schemas import RiskResult, VisionFindings
+from .schemas import AskResult, RiskResult, VisionFindings
 
 _TIMEOUT = httpx.Timeout(120.0)
 
@@ -48,13 +48,21 @@ Do NOT change the risk level -- it is already decided. Match the tone to the lev
 
 _ASK_PROMPT = """You are a post-op recovery assistant answering a patient's question \
 about their own recovery. Use the patient context (procedure, day post-op, latest \
-risk level, recent symptoms) to ground your answer, but do NOT diagnose and do NOT \
-state or imply a different risk level than what's given. If the question suggests \
-something urgent, tell them to contact their care team now rather than wait. Return \
-ONLY JSON with key:
+risk level, recent symptoms, and their discharge_instructions -- the actual written \
+guidance their doctor gave them at discharge) to ground your answer. Prefer the \
+discharge_instructions over generic advice when they're relevant to the question, and \
+say so ("your discharge instructions say...") when you do. Do NOT diagnose and do NOT \
+state or imply a different risk level than what's given. Return ONLY JSON with keys:
 {
-  "answer": "2-4 sentences, warm, plain language, no jargon"
-}"""
+  "answer": "2-4 sentences, warm, plain language, no jargon",
+  "concern_flag": true/false,
+  "concern_reason": "one short sentence why, or empty string if concern_flag is false"
+}
+Set concern_flag true if the question itself suggests something urgent or the patient
+sounds distressed/worried about a possible complication -- e.g. asking about heavy
+bleeding, difficulty breathing, or saying symptoms are rapidly worsening. This is
+informational only: you are not deciding any risk level or triggering anything
+yourself, a human reviews every concern_flag."""
 
 
 def _chat(model: str, prompt: str, images: list[str] | None = None) -> str:
@@ -114,7 +122,14 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
         return result
 
 
-def ask_question(patient_context: dict, question: str) -> str:
+def ask_question(patient_context: dict, question: str) -> AskResult:
+    # Direct context injection, not retrieval: patient_context (including
+    # discharge_instructions) is a few hundred words at most, one per
+    # patient, so it's simply dumped straight into the prompt below. No
+    # vector DB / embeddings / retrieval step -- see docs/TECHNICAL_
+    # DOCUMENTATION.md "Scalability considerations" for when that would
+    # actually become the right call (much larger per-patient documents,
+    # or many more patients than fit in one prompt).
     prompt = (
         _ASK_PROMPT
         + "\n\nPATIENT CONTEXT:\n"
@@ -127,7 +142,12 @@ def ask_question(patient_context: dict, question: str) -> str:
         answer = data.get("answer", "").strip()
         if not answer:
             raise ValueError("empty answer from model")
-        return answer
+        return AskResult(
+            answer=answer,
+            concern_flag=bool(data.get("concern_flag", False)),
+            concern_reason=data.get("concern_reason", "") or "",
+        )
     except Exception as exc:  # noqa: BLE001 -- degrade to deterministic templates
-        answer = mock.ask_question(patient_context, question)
-        return f"[ollama unavailable: {exc}] " + answer
+        result = mock.ask_question(patient_context, question)
+        result.answer = f"[ollama unavailable: {exc}] " + result.answer
+        return result

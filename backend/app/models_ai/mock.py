@@ -14,7 +14,18 @@ from __future__ import annotations
 import hashlib
 
 from ..risk import score_risk
-from .schemas import RiskResult, VisionFindings
+from .schemas import AskResult, RiskResult, VisionFindings
+
+# Keyword-based concern heuristic, mirroring the same deterministic
+# keyword-matching style as the rest of this mock provider. A real model
+# call (ollama/bedrock) makes this judgment itself; this is the mock's
+# stand-in so MODEL_PROVIDER=mock still demonstrates the concern-flag path
+# end to end without needing a live model.
+_CONCERN_KEYWORDS = (
+    "worse", "worsening", "getting worse", "worried", "scared", "afraid",
+    "emergency", "911", "er", "urgent", "can't breathe", "cant breathe",
+    "severe", "a lot of blood", "won't stop bleeding", "wont stop bleeding",
+)
 
 # A few realistic finding profiles the mock rotates through by image hash.
 _PROFILES: list[VisionFindings] = [
@@ -86,54 +97,76 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
     )
 
 
-def ask_question(patient_context: dict, question: str) -> str:
+def _concern_check(question: str) -> tuple[bool, str]:
+    q = question.lower()
+    hit = next((w for w in _CONCERN_KEYWORDS if w in q), None)
+    if hit:
+        return True, f"Patient's question contains a concerning phrase ('{hit}')."
+    return False, ""
+
+
+def ask_question(patient_context: dict, question: str) -> AskResult:
     """Deterministic templated answer -- keyword-matches the question against
-    a few common recovery topics, falling back to a generic safe response."""
+    a few common recovery topics, falling back to a generic safe response.
+    Grounded in the patient's discharge_instructions where relevant (direct
+    context injection, not retrieval -- see ollama.py/bedrock.py for why)."""
     q = question.lower()
     level = (patient_context.get("latest_risk_level") or "").lower()
     procedure = patient_context.get("procedure", "your procedure")
+    instructions = (patient_context.get("discharge_instructions") or "").strip()
+    concern_flag, concern_reason = _concern_check(question)
 
     if any(w in q for w in ("fever", "temperature", "hot")):
-        return (
+        answer = (
             "A low-grade temperature can be normal in the first day or two after "
             f"{procedure}, but a fever of 38.5°C or higher, or one that keeps rising, "
             "is a reason to contact your care team. Keep taking your temperature at "
             "the same time each day so you can track the trend."
         )
-    if any(w in q for w in ("pain", "hurt", "sore")):
-        return (
+    elif any(w in q for w in ("pain", "hurt", "sore")):
+        answer = (
             "Some pain is expected as you heal, and it should gradually ease day by "
             "day. Take your prescribed pain medication as directed. If pain suddenly "
             "gets worse instead of better, or spikes sharply, let your care team know."
         )
-    if any(w in q for w in ("shower", "bath", "wet", "water")):
-        return (
+    elif any(w in q for w in ("shower", "bath", "wet", "water")):
+        answer = (
             "In general, keep the incision area clean and dry unless your surgeon "
             "gave you different instructions. Avoid soaking (baths, pools, hot tubs) "
             "until your care team confirms the incision has fully closed."
         )
-    if any(w in q for w in ("discharge", "drain", "fluid", "leak")):
-        return (
+    elif any(w in q for w in ("discharge", "drain", "fluid", "leak")):
+        answer = (
             "A small amount of clear or light pink fluid can be normal early on. "
             "Cloudy, yellow, green, or foul-smelling discharge is not, and should be "
             "reported to your care team -- that's part of what today's check-in "
             "already watches for."
         )
-    if any(w in q for w in ("normal", "healing", "ok", "okay", "fine")):
+    elif any(w in q for w in ("normal", "healing", "ok", "okay", "fine")):
         if level == "high":
-            return (
+            answer = (
                 "Based on your most recent check-in, your care team is already "
                 "reviewing your case closely. Please don't wait on this one -- reach "
                 "out to your surgical clinic if you haven't already."
             )
-        return (
-            "Based on your most recent check-in, things look on track. Keep doing "
-            "your daily check-ins so any change gets caught early."
+        else:
+            answer = (
+                "Based on your most recent check-in, things look on track. Keep doing "
+                "your daily check-ins so any change gets caught early."
+            )
+    elif instructions and any(
+        w in q for w in ("instructions", "told me", "doctor say", "discharge paper", "supposed to")
+    ):
+        answer = (
+            f"Here's what your discharge instructions say: \"{instructions}\" "
+            "If anything about that is unclear, your care team can walk through it with you."
+        )
+    else:
+        answer = (
+            "Thanks for the question. I can share general recovery guidance, but for "
+            "anything specific to your situation, your care team has the full picture "
+            "from your check-ins and can advise directly. If anything feels urgent, "
+            "don't wait for a check-in -- contact them now."
         )
 
-    return (
-        "Thanks for the question. I can share general recovery guidance, but for "
-        "anything specific to your situation, your care team has the full picture "
-        "from your check-ins and can advise directly. If anything feels urgent, "
-        "don't wait for a check-in -- contact them now."
-    )
+    return AskResult(answer=answer, concern_flag=concern_flag, concern_reason=concern_reason)

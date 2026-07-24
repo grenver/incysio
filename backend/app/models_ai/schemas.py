@@ -48,3 +48,24 @@ class RiskResult:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+@dataclass
+class AskResult:
+    """Output of the Q&A layer (ask_question).
+
+    concern_flag/concern_reason are the LLM's own read of whether a patient's
+    question itself signals something a nurse should see -- but, same
+    philosophy as RiskResult.risk_level, the LLM's opinion never *acts* on
+    its own. concern_flag only ever results in a deterministic nurse
+    notification (see main.py's ask endpoint); it is never read as, and
+    never overrides, the risk_level/priority computed by risk.py or
+    followup.py.
+    """
+
+    answer: str = ""
+    concern_flag: bool = False
+    concern_reason: str = ""
+
+    def to_dict(self) -> dict:
+        return asdict(self)

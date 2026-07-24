@@ -174,27 +174,65 @@ def test_synthesize_risk_ignores_llm_supplied_risk_level():
 # --- ask_question --------------------------------------------------------------
 
 def test_ask_question_parses_valid_json_response():
-    payload = {"answer": "A little redness at the edges is normal this soon after surgery."}
+    payload = {
+        "answer": "A little redness at the edges is normal this soon after surgery.",
+        "concern_flag": False,
+        "concern_reason": "",
+    }
     patcher, client = _patched_client(_fake_response(json.dumps(payload)))
     context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
     with patcher:
-        answer = bedrock.ask_question(context, "Is some redness normal?")
+        result = bedrock.ask_question(context, "Is some redness normal?")
     client.invoke_model.assert_called_once()
-    assert answer == payload["answer"]
+    assert result.answer == payload["answer"]
+    assert result.concern_flag is False
+    assert result.concern_reason == ""
+
+
+def test_ask_question_parses_concern_flag_from_llm():
+    payload = {
+        "answer": "That sounds concerning -- please contact your care team now.",
+        "concern_flag": True,
+        "concern_reason": "Patient reports heavy bleeding that won't stop.",
+    }
+    patcher, _ = _patched_client(_fake_response(json.dumps(payload)))
+    context = {"procedure": "Cesarean section", "latest_risk_level": "low"}
+    with patcher:
+        result = bedrock.ask_question(context, "I'm bleeding a lot and it won't stop, is that ok?")
+    assert result.concern_flag is True
+    assert result.concern_reason == payload["concern_reason"]
 
 
 def test_ask_question_falls_back_to_mock_on_client_error():
     patcher, _ = _patched_client(invoke_side_effect=RuntimeError("boom"))
     context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
     with patcher:
-        answer = bedrock.ask_question(context, "Is a fever normal?")
-    assert answer.startswith("[bedrock unavailable:")
-    assert "fever" in answer.lower() or "temperature" in answer.lower()
+        result = bedrock.ask_question(context, "Is a fever normal?")
+    assert result.answer.startswith("[bedrock unavailable:")
+    assert "fever" in result.answer.lower() or "temperature" in result.answer.lower()
 
 
 def test_ask_question_falls_back_to_mock_on_empty_answer():
     patcher, _ = _patched_client(_fake_response(json.dumps({"answer": ""})))
     context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
     with patcher:
-        answer = bedrock.ask_question(context, "Is some redness normal?")
-    assert answer.startswith("[bedrock unavailable:")
+        result = bedrock.ask_question(context, "Is some redness normal?")
+    assert result.answer.startswith("[bedrock unavailable:")
+
+
+def test_ask_question_grounds_in_discharge_instructions():
+    """Direct context injection: discharge_instructions is part of
+    patient_context and gets dumped straight into the prompt sent to the
+    model (no retrieval step) -- verify it's actually present in the call."""
+    payload = {"answer": "Yes, that's what your discharge instructions say.", "concern_flag": False, "concern_reason": ""}
+    patcher, client = _patched_client(_fake_response(json.dumps(payload)))
+    context = {
+        "procedure": "Total knee replacement",
+        "latest_risk_level": "low",
+        "discharge_instructions": "Keep your knee elevated and use crutches for 2 weeks.",
+    }
+    with patcher:
+        bedrock.ask_question(context, "Should I still be using crutches?")
+    sent_body = json.loads(client.invoke_model.call_args.kwargs["body"])
+    prompt_text = sent_body["messages"][0]["content"][0]["text"]
+    assert "Keep your knee elevated and use crutches for 2 weeks." in prompt_text

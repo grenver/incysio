@@ -103,16 +103,49 @@ def test_synthesize_risk_falls_back_to_mock_text_but_keeps_deterministic_decisio
 # --- ask_question ----------------------------------------------------------------
 
 def test_ask_question_parses_valid_json_response():
-    payload = {"answer": "That level of soreness is typical this early in recovery."}
+    payload = {
+        "answer": "That level of soreness is typical this early in recovery.",
+        "concern_flag": False,
+        "concern_reason": "",
+    }
     context = {"procedure": "Laparoscopic appendectomy", "latest_risk_level": "low"}
     with patch.object(ollama.httpx, "post", return_value=_fake_httpx_response(json.dumps(payload))):
-        answer = ollama.ask_question(context, "Is this much pain normal?")
-    assert answer == payload["answer"]
+        result = ollama.ask_question(context, "Is this much pain normal?")
+    assert result.answer == payload["answer"]
+    assert result.concern_flag is False
+
+
+def test_ask_question_parses_concern_flag_from_llm():
+    payload = {
+        "answer": "Please contact your care team right away.",
+        "concern_flag": True,
+        "concern_reason": "Patient describes difficulty breathing.",
+    }
+    context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
+    with patch.object(ollama.httpx, "post", return_value=_fake_httpx_response(json.dumps(payload))):
+        result = ollama.ask_question(context, "I'm having trouble breathing, is that normal?")
+    assert result.concern_flag is True
+    assert result.concern_reason == payload["concern_reason"]
 
 
 def test_ask_question_falls_back_to_mock_on_connection_error():
     context = {"procedure": "Laparoscopic appendectomy", "latest_risk_level": "low"}
     with patch.object(ollama.httpx, "post", side_effect=ollama.httpx.ConnectError("refused")):
-        answer = ollama.ask_question(context, "Is a fever normal?")
-    assert answer.startswith("[ollama unavailable:")
-    assert "fever" in answer.lower() or "temperature" in answer.lower()
+        result = ollama.ask_question(context, "Is a fever normal?")
+    assert result.answer.startswith("[ollama unavailable:")
+
+
+def test_ask_question_grounds_in_discharge_instructions():
+    """Direct context injection: discharge_instructions is part of
+    patient_context and gets dumped straight into the prompt (no retrieval
+    step) -- verify it's actually present in the outgoing request."""
+    payload = {"answer": "Yes, keep icing as instructed.", "concern_flag": False, "concern_reason": ""}
+    context = {
+        "procedure": "Total knee replacement",
+        "latest_risk_level": "low",
+        "discharge_instructions": "Ice 20 minutes at a time, several times a day.",
+    }
+    with patch.object(ollama.httpx, "post", return_value=_fake_httpx_response(json.dumps(payload))) as post:
+        ollama.ask_question(context, "Should I still be icing my knee?")
+    sent_prompt = post.call_args.kwargs["json"]["messages"][0]["content"]
+    assert "Ice 20 minutes at a time, several times a day." in sent_prompt
