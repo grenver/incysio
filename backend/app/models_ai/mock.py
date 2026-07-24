@@ -12,6 +12,7 @@ zero Ollama/GPU/cloud dependency. Same input always yields the same output.
 from __future__ import annotations
 
 import hashlib
+import re
 
 from ..risk import score_risk
 from .schemas import AskResult, RiskResult, VisionFindings
@@ -21,10 +22,14 @@ from .schemas import AskResult, RiskResult, VisionFindings
 # call (ollama/bedrock) makes this judgment itself; this is the mock's
 # stand-in so MODEL_PROVIDER=mock still demonstrates the concern-flag path
 # end to end without needing a live model.
+#
+# Matched on word boundaries (see _concern_check), not plain substring --
+# short keywords like "er" would otherwise false-positive inside ordinary
+# words ("were", "her", "after").
 _CONCERN_KEYWORDS = (
-    "worse", "worsening", "getting worse", "worried", "scared", "afraid",
+    "worse", "worsening", "worried", "scared", "afraid",
     "emergency", "911", "er", "urgent", "can't breathe", "cant breathe",
-    "severe", "a lot of blood", "won't stop bleeding", "wont stop bleeding",
+    "severe", "won't stop bleeding", "wont stop bleeding",
 )
 
 # A few realistic finding profiles the mock rotates through by image hash.
@@ -99,9 +104,11 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
 
 def _concern_check(question: str) -> tuple[bool, str]:
     q = question.lower()
-    hit = next((w for w in _CONCERN_KEYWORDS if w in q), None)
-    if hit:
-        return True, f"Patient's question contains a concerning phrase ('{hit}')."
+    for w in _CONCERN_KEYWORDS:
+        # Word-boundary match, not substring -- "er" alone would otherwise
+        # false-positive inside "were", "her", "after", etc.
+        if re.search(rf"\b{re.escape(w)}\b", q):
+            return True, f"Patient's question contains a concerning phrase ('{w}')."
     return False, ""
 
 

@@ -33,6 +33,13 @@ def test_concern_flag_true_for_emergency_keyword():
     assert result.concern_flag is True
 
 
+def test_concern_flag_false_for_words_containing_keyword_as_substring():
+    # Regression: "er" must match as its own word, not as a substring of
+    # ordinary words like "were"/"instructions".
+    result = mock.ask_question(_context(), "What were my instructions about icing?")
+    assert result.concern_flag is False
+
+
 def test_concern_flag_true_for_bleeding_keyword():
     result = mock.ask_question(_context(), "It won't stop bleeding, what do I do?")
     assert result.concern_flag is True
