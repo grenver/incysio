@@ -121,6 +121,18 @@ body {
 .stat-alert strong { color: var(--high); }
 .link { background: none; border: none; color: var(--brand); cursor: pointer; font-weight: 600; padding: 0; }
 
+.alert-banner {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border-radius: 10px; margin-bottom: 16px;
+  background: #fef2f2; border: 1px solid var(--high); color: #7f1d1d;
+  cursor: pointer; font-size: 14px;
+}
+.alert-banner-medium { background: #fffbeb; border-color: var(--medium); color: #78350f; }
+.alert-banner-icon { font-size: 18px; }
+.alert-banner-link { margin-left: auto; white-space: nowrap; }
+
+.empty-state { padding: 32px; text-align: center; background: var(--card); border: 1px dashed var(--border); border-radius: 12px; }
+
 .patient-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
 .patient-table th { text-align: left; padding: 12px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border); }
 .patient-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); }
