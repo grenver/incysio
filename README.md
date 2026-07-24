@@ -4,7 +4,7 @@
 
 Patients recovering from surgery do a **daily check-in**: they upload a photo of
 their incision and fill in a short symptom form (pain, temperature, discharge,
-spreading redness). The system analyzes both with a two-model AI pipeline,
+spreading redness). The system analyzes both with a two-layer AI pipeline,
 produces a **risk assessment** (low / medium / high), and either:
 
 - **Low risk** → sends the patient plain-language reassurance and guidance, or
@@ -17,9 +17,10 @@ useful, not a generic chatbot.
 
 ---
 
-## The two-model AI architecture
+## The two-layer AI architecture
 
-The intelligence is a genuine **multi-model pipeline**, not one API called twice:
+The intelligence is a genuine **two-layer pipeline** — vision extraction, then
+reasoning/language generation — not one API called twice for the same job:
 
 ```
   wound photo ──▶  [ VISION LAYER ]  ──▶  structured findings (JSON)
@@ -65,13 +66,16 @@ Switch with one env var, `MODEL_PROVIDER`:
 
 | Provider | What it is | Status |
 |---|---|---|
-| `mock` | deterministic stub, zero external deps | **default — works today** |
-| `ollama` | local open-weight models (`qwen2.5vl`, `qwen3`) via HTTP | wired, needs Ollama running |
-| _future_ | AWS Bedrock / Claude | drop-in, only these two files change |
+| `mock` | deterministic stub, zero external deps | **default — works today, and until AWS access is confirmed** |
+| `ollama` | local open-weight models — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) — via HTTP | wired, tested (incl. graceful-degrade when no server is reachable); local dev / live-demo fallback |
+| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path, blocked on AWS IAM access from hackathon organizers (org-managed account, `iam:CreateAccessKey` denied to team members) |
 
-We start **local-first and free** to avoid any cloud-billing risk. The Ollama
-provider degrades gracefully to the deterministic path if a model call fails, so
-the check-in flow never breaks mid-demo.
+We started **local-first and free** (`mock`, then `ollama`) to avoid any
+cloud-billing risk while account access was unconfirmed. All three providers
+implement the identical fallback contract: if a model call fails or returns
+malformed output, they degrade to the deterministic mock text rather than
+breaking the check-in flow — the risk *decision* is unaffected either way,
+since it never depends on the LLM in the first place (see above).
 
 ---
 
@@ -80,8 +84,11 @@ the check-in flow never breaks mid-demo.
 - **Frontend:** React + Vite — patient check-in view + nurse dashboard
 - **Backend:** FastAPI (Python)
 - **Database:** Postgres (SQLAlchemy ORM); SQLite fallback for zero-setup runs
-- **Storage:** local `uploads/` now; S3 once deployed to AWS
-- **Models:** Ollama (`qwen2.5vl:7b` vision, `qwen3:8b` reasoning), mock provider
+- **Storage:** local `uploads/` (Docker volume when containerized); S3 planned once deployed (see Future Enhancements)
+- **Models:** AWS Bedrock — Anthropic **Claude Haiku 4.5** via `boto3` (intended production); Ollama — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) (local dev / demo fallback); deterministic `mock` provider (default)
+- **Containerization:** Docker + Docker Compose (backend, frontend, Postgres); frontend served by **nginx**, reverse-proxying `/api` and `/uploads` to the backend container
+- **Testing:** pytest (backend — deterministic risk engine + all three model providers, each with mocked network/SDK calls)
+- **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#11-ai-usage-summary) for how it was used
 
 ---
 
@@ -121,17 +128,45 @@ Open http://localhost:5173. Toggle **Patient** / **Nurse** in the top bar.
 
 ---
 
-## Running with Postgres (recommended for the real demo)
+## Running with Postgres (backend/frontend run locally, DB in Docker)
 
 ```bash
-docker compose up -d db     # starts Postgres on :5432
+docker compose up -d db     # starts just Postgres on :5432
 cd backend
 cp .env.example .env        # DATABASE_URL already points at this Postgres
 python -m app.seed
 uvicorn app.main:app --port 8000 --reload
 ```
 
-## Running with real local models (Ollama)
+## Running the full stack with Docker Compose (all 3 services containerized)
+
+Closest to how the app actually runs once deployed (see
+[Deployment](#deployment) below) — Postgres, backend, and frontend (built +
+served by nginx) all in containers, wired together automatically.
+
+```bash
+docker compose up --build
+```
+
+Frontend on http://localhost (port 80), backend API on http://localhost:8000.
+`MODEL_PROVIDER` (and `AWS_REGION` / `BEDROCK_MODEL_ID` / `OLLAMA_*`) are read
+from a `.env` file at the repo root if present, defaulting to `mock` — see the
+comment block at the top of [docker-compose.yml](docker-compose.yml). Seed
+data isn't run automatically by `docker compose up`; run it inside the
+backend container once it's up:
+
+```bash
+docker compose exec backend python -m app.seed
+```
+
+> **Note:** this compose setup has been reviewed line-by-line and its
+> generated SQL/env wiring dry-run tested against a local `uvicorn` process,
+> but has not yet been build-tested against a real Docker daemon in this
+> repo's dev environment (no Docker available there at time of writing). If
+> you hit a build issue running this for real, please fix forward and note
+> it here rather than assuming it's something else.
+
+## Running with real local models (Ollama) — local dev / demo fallback
 
 ```bash
 # install Ollama from https://ollama.com/download, then:
@@ -142,6 +177,30 @@ ollama pull qwen3:8b
 python -m app.seed          # seeding still uses deterministic findings
 uvicorn app.main:app --port 8000 --reload
 ```
+
+If no Ollama server is reachable, both model calls degrade gracefully to the
+deterministic mock text (risk decision is unaffected) rather than erroring —
+verified in `backend/tests/test_ollama.py`.
+
+## Running with AWS Bedrock (intended production provider)
+
+```bash
+# in backend/.env:
+#   MODEL_PROVIDER=bedrock
+#   AWS_REGION=us-east-2
+#   BEDROCK_MODEL_ID=us.anthropic.claude-haiku-4-5-20251001-v1:0
+# AWS credentials come from the standard boto3 chain (AWS_PROFILE env var,
+# ~/.aws/credentials, SSO, or an EC2 instance role) -- never put keys in .env.
+python -m app.seed
+uvicorn app.main:app --port 8000 --reload
+```
+
+**Status:** implemented and unit-tested against a mocked `boto3` client
+(`backend/tests/test_bedrock.py`), but not yet run against live AWS — blocked
+on IAM/SSO access from the hackathon organizers (see
+[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#9-challenges)).
+Also requires Bedrock model access for Claude Haiku 4.5 to be enabled on the
+`hackathon-team03` account in `us-east-2` before this will work.
 
 ---
 
@@ -178,13 +237,25 @@ backend/
       interface.py       public analyze_wound_photo / synthesize_risk + dispatch
       schemas.py         provider-agnostic VisionFindings / RiskResult contracts
       mock.py            deterministic provider (default)
-      ollama.py          local open-weight provider
+      ollama.py          local open-weight provider (dev / demo fallback)
+      bedrock.py         AWS Bedrock / Claude Haiku 4.5 provider (intended production)
+  tests/               pytest — risk engine + all 3 model providers (mocked network/SDK)
+  Dockerfile           backend container image
+  requirements.txt     runtime deps · requirements-dev.txt adds pytest
 frontend/
   src/
     App.jsx            role switch (mock auth) + shell
     api.js             thin API client
     components/        CheckinForm · NurseDashboard · PatientDetail · RiskBadge
-docker-compose.yml     Postgres for local dev
+  Dockerfile           Node build stage → nginx static-serve stage
+  nginx.conf           serves the built app, proxies /api and /uploads to backend
+deploy/
+  ec2-user-data.sh     EC2 bootstrap script (Docker + Compose + clone + up)
+docs/
+  confluence-draft.md          Confluence technical docs draft (10 sections)
+  architecture-walkthrough.md  internal Q&A prep notes
+  demo-script.md                live-demo runbook
+docker-compose.yml     full local stack: Postgres + backend + frontend
 ```
 
 ## Deployment
@@ -225,6 +296,16 @@ extra `Dockerrun.aws.json` translation layer.
 `TODO`: fill in the actual deployed URL, and confirm login/demo instructions,
 once this has been run end-to-end against the real AWS account — do not
 publish these ahead of an actual deploy.
+
+## Third-party components & AI tools used
+
+**Runtime AI models:**
+- AWS Bedrock — **Anthropic Claude Haiku 4.5** (intended production vision + reasoning provider)
+- **Ollama** — locally-hosted `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) open-weight models (dev / demo fallback)
+
+**Major libraries/frameworks:** FastAPI, SQLAlchemy, `psycopg`, `boto3`, `httpx`, `pydantic`/`pydantic-settings`, pytest (backend) · React, Vite (frontend) · PostgreSQL, nginx, Docker/Docker Compose (infra).
+
+**Development tool disclosure:** this codebase was built with substantial assistance from **Claude Code** (Anthropic's CLI coding agent) — used for implementation, the Bedrock/Ollama provider code and their test suites, Docker/deployment scaffolding, and this documentation. This is distinct from the *runtime* AI models listed above (which the deployed app itself calls); see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#11-ai-usage-summary) for more detail, and the team's presentation deck for the full required AI Usage Disclosure.
 
 ## Safety & data notes
 
