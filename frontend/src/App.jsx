@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { listPatients } from "./api";
 import CheckinForm from "./components/CheckinForm";
 import NurseDashboard from "./components/NurseDashboard";
+import LoginScreen from "./components/LoginScreen";
 
-// Mock auth only: a simple role switch. No real login for the MVP.
+// Mock auth only: a login screen is cosmetic and routes into the same
+// simple role switch underneath. No real accounts for the MVP.
 export default function App() {
+  const [loggedIn, setLoggedIn] = useState(false);
   const [role, setRole] = useState("patient"); // "patient" | "nurse"
   const [patients, setPatients] = useState([]);
   const [patientId, setPatientId] = useState(null);
@@ -18,6 +21,17 @@ export default function App() {
 
   const activePatient = patients.find((p) => p.id === Number(patientId));
 
+  if (!loggedIn) {
+    return (
+      <LoginScreen
+        onLogin={(chosenRole) => {
+          setRole(chosenRole);
+          setLoggedIn(true);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -28,18 +42,23 @@ export default function App() {
             <div className="brand-sub">Wound photo monitoring · demo</div>
           </div>
         </div>
-        <div className="role-switch">
-          <button
-            className={role === "patient" ? "active" : ""}
-            onClick={() => setRole("patient")}
-          >
-            Patient
-          </button>
-          <button
-            className={role === "nurse" ? "active" : ""}
-            onClick={() => setRole("nurse")}
-          >
-            Nurse
+        <div className="topbar-right">
+          <div className="role-switch">
+            <button
+              className={role === "patient" ? "active" : ""}
+              onClick={() => setRole("patient")}
+            >
+              Patient
+            </button>
+            <button
+              className={role === "nurse" ? "active" : ""}
+              onClick={() => setRole("nurse")}
+            >
+              Nurse
+            </button>
+          </div>
+          <button className="link" onClick={() => setLoggedIn(false)}>
+            Log out
           </button>
         </div>
       </header>
