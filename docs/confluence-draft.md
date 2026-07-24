@@ -277,22 +277,50 @@ fabricate these ahead of an actual deploy.
 
 ## 10. Challenges
 
-- **AWS IAM access blocked on the org-managed hackathon account.** The
-  `hackathon-team03` AWS account is centrally managed by the event
-  organizers, not self-service. `iam:CreateAccessKey` returns an explicit
-  deny for team members, so the usual "just create an access key" path is
-  not available. The Bedrock provider (code + full unit test suite, all
-  mocked at the boto3 client level) was built and verified without live
-  credentials, and the rest of the codebase — deployment scaffolding,
-  Ollama fallback verification, this documentation — was deliberately
-  sequenced to not block on AWS access. Resolution path being worked with
-  organizers: either an IAM Identity Center (SSO) permission set assigned to
-  the team, temporary credentials issued directly, or CloudShell/console
-  access with an attached role that has `bedrock:InvokeModel`. Whichever
-  lands first determines whether the demo runs Bedrock live or falls back to
-  Ollama — see the Ollama fallback verification in `backend/tests/test_ollama.py`
-  and the README's "Running with real local models (Ollama)" section, which
-  exists specifically so this blocker doesn't block the demo itself.
+- **AWS IAM access blocked on the org-managed hackathon account — narrowed to
+  a specific missing permission.** The `hackathon-team03` AWS account is
+  centrally managed by the event organizers, not self-service;
+  `iam:CreateAccessKey` returns an explicit deny for team members, so
+  credentials had to be issued rather than self-created. Once credentials
+  were issued and usable (`boto3` authenticates fine — `sts:GetCallerIdentity`
+  and general SDK calls succeed), a live end-to-end test against the deployed
+  backend (`MODEL_PROVIDER=bedrock`) isolated the remaining blocker precisely:
+  every `InvokeModel` call fails with
+
+  ```
+  AccessDeniedException: User: arn:aws:iam::397753625517:user/hackathon-team03
+  is not authorized to perform: bedrock:InvokeModel on resource:
+  arn:aws:bedrock:us-east-2:397753625517:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0
+  because no identity-based policy allows the bedrock:InvokeModel action
+  ```
+
+  This is *not* a credentials problem — it's a missing IAM policy on that
+  identity. The app's `try/except` degrade-to-mock design (see
+  [Section 5](#5-ai-architecture)) meant the check-in flow kept returning 200s
+  with plausible-looking output throughout, with the real error only visible
+  inline in `vision_output.observations` / `rationale` — worth calling out on
+  the AI Usage Disclosure slide as a case where graceful degradation nearly
+  masked a real integration bug.
+
+  A minimal policy request has been prepared for organizers at
+  [`deploy/bedrock-invoke-policy.json`](../deploy/bedrock-invoke-policy.json):
+  `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` on the
+  `us.anthropic.claude-haiku-4-5-20251001-v1:0` inference-profile ARN above.
+  Because this is a **cross-region inference profile** (the `us.` prefix routes
+  the request to whichever of `us-east-1` / `us-east-2` / `us-west-2` has
+  capacity), AWS documents that the calling identity also needs
+  `bedrock:InvokeModel` on the underlying regional foundation-model ARNs the
+  profile can route to, not just the profile ARN itself — the drafted policy
+  includes both. Flagging this as unverified against AWS's current published
+  behavior for this specific model: it's based on documented cross-region
+  inference profile behavior in general, not confirmed by a successful call
+  yet, so the actual permission set organizers need to grant could turn out
+  to be narrower (profile ARN only) or need adjusting once tested. Whichever
+  lands first between this policy grant and the demo determines whether the
+  demo runs Bedrock live or falls back to Ollama — see the Ollama fallback
+  verification in `backend/tests/test_ollama.py` and the README's "Running
+  with real local models (Ollama)" section, which exists specifically so this
+  blocker doesn't block the demo itself.
 - **Keeping risk decisions out of the LLM's hands.** Required deliberately
   separating "structured extraction + language generation" (LLM's job) from
   "the actual triage decision" (deterministic rule engine) — see
