@@ -307,6 +307,20 @@ body {
 .care-team-note-head { font-weight: 700; margin-bottom: 6px; font-size: 13px; }
 .care-team-note p { margin: 0 0 6px; line-height: 1.5; }
 
+.discharge-info-toggle { font-size: 14px; font-weight: 700; }
+.discharge-info-body { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.discharge-info-body h4 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+.discharge-info-body p { margin: 0; line-height: 1.55; }
+.discharge-info-bump { margin-top: 8px !important; color: #92400e; font-weight: 600; }
+
+.er-banner {
+  margin-bottom: 18px; padding: 18px; border-radius: 12px;
+  background: #fef2f2; border: 2px solid var(--high); color: #7f1d1d;
+}
+.er-banner-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.er-banner p { margin: 6px 0; line-height: 1.5; }
+.er-banner-disclaimer { font-size: 12px; font-style: italic; opacity: 0.85; margin-top: 10px !important; }
+
 .reviewed-banner {
   margin-bottom: 12px; padding: 10px 14px; border-radius: 8px;
   background: #f0fdf4; border: 1px solid #86efac; color: #14532d;

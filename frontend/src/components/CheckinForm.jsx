@@ -7,6 +7,8 @@ import AskChatBox from "./AskChatBox";
 import LatestNote from "./LatestNote";
 import CareTeamReviewed from "./CareTeamReviewed";
 import CareTeamRoster from "./CareTeamRoster";
+import DischargeInfo from "./DischargeInfo";
+import ErBanner from "./ErBanner";
 import { recoveryDay } from "../recoveryDay";
 import { SYMPTOM_ICONS } from "../symptomIcons";
 
@@ -54,8 +56,10 @@ export default function CheckinForm({ patient }) {
 
   return (
     <>
+    <ErBanner patientId={patient.id} />
     <CareTeamReviewed patientId={patient.id} />
     <LatestNote patientId={patient.id} />
+    <DischargeInfo patientId={patient.id} />
     <div className="card">
       <h2>Daily check-in</h2>
       <p className="muted">
