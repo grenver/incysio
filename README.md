@@ -88,7 +88,7 @@ since it never depends on the LLM in the first place (see above).
 - **Models:** AWS Bedrock — Anthropic **Claude Haiku 4.5** via `boto3` (intended production); Ollama — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) (local dev / demo fallback); deterministic `mock` provider (default)
 - **Containerization:** Docker + Docker Compose (backend, frontend, Postgres); frontend served by **nginx**, reverse-proxying `/api` and `/uploads` to the backend container
 - **Testing:** pytest (backend — deterministic risk engine + all three model providers, each with mocked network/SDK calls)
-- **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#11-ai-usage-summary) for how it was used
+- **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#12-ai-usage-summary) for how it was used
 
 ---
 
@@ -198,7 +198,7 @@ uvicorn app.main:app --port 8000 --reload
 **Status:** implemented and unit-tested against a mocked `boto3` client
 (`backend/tests/test_bedrock.py`), but not yet run against live AWS — blocked
 on IAM/SSO access from the hackathon organizers (see
-[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#9-challenges)).
+[docs/confluence-draft.md § Challenges](docs/confluence-draft.md#10-challenges)).
 Also requires Bedrock model access for Claude Haiku 4.5 to be enabled on the
 `hackathon-team03` account in `us-east-2` before this will work.
 
@@ -305,7 +305,7 @@ publish these ahead of an actual deploy.
 
 **Major libraries/frameworks:** FastAPI, SQLAlchemy, `psycopg`, `boto3`, `httpx`, `pydantic`/`pydantic-settings`, pytest (backend) · React, Vite (frontend) · PostgreSQL, nginx, Docker/Docker Compose (infra).
 
-**Development tool disclosure:** this codebase was built with substantial assistance from **Claude Code** (Anthropic's CLI coding agent) — used for implementation, the Bedrock/Ollama provider code and their test suites, Docker/deployment scaffolding, and this documentation. This is distinct from the *runtime* AI models listed above (which the deployed app itself calls); see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#11-ai-usage-summary) for more detail, and the team's presentation deck for the full required AI Usage Disclosure.
+**Development tool disclosure:** this codebase was built with substantial assistance from **Claude Code** (Anthropic's CLI coding agent) — used for implementation, the Bedrock/Ollama provider code and their test suites, Docker/deployment scaffolding, and this documentation. This is distinct from the *runtime* AI models listed above (which the deployed app itself calls); see [docs/confluence-draft.md § AI Usage Summary](docs/confluence-draft.md#12-ai-usage-summary) for more detail, and the team's presentation deck for the full required AI Usage Disclosure.
 
 ## Safety & data notes
 

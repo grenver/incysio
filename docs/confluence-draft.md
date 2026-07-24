@@ -80,9 +80,11 @@ codebase that knows which model provider is active. Swapping providers
 | Database | PostgreSQL via SQLAlchemy ORM | SQLite fallback for zero-setup local runs |
 | Storage | Local `uploads/` directory | S3 planned once deployed to AWS (not yet wired) |
 | Local models | [Ollama](https://ollama.com) — `qwen2.5vl:7b` (vision), `qwen3:8b` (reasoning) | Free, local-first, avoids cloud billing risk |
-| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; wired, not yet exercised against live AWS (pending organizer IAM/SSO access — see [Section 9](#9-challenges)) |
-| Testing | pytest | Deterministic risk-engine tests + Bedrock provider tests with a mocked boto3 client |
-| Deployment target | AWS (Elastic Beanstalk or single EC2) | See [Section 8](#8-deployment-guide) |
+| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; wired, not yet exercised against live AWS (pending organizer IAM/SSO access — see [Section 10](#10-challenges)) |
+| Serving/proxy | **nginx** (frontend container) | Serves the built React app and reverse-proxies `/api` and `/uploads` to the backend container — see `frontend/nginx.conf` |
+| Containerization | **Docker** + Docker Compose | 3 services: `db`, `backend`, `frontend` — see `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` |
+| Testing | pytest | Deterministic risk-engine tests + all three model providers, each with mocked network/SDK calls |
+| Deployment target | AWS, single EC2 instance | See [Section 9](#9-deployment-guide) |
 
 ## 5. AI Architecture
 
@@ -148,6 +150,19 @@ Third-party libraries/APIs used in this layer: **boto3** (AWS SDK, Bedrock
 Anthropic **Claude Haiku 4.5** (via Bedrock), and the Ollama-hosted **Qwen2.5-VL**
 / **Qwen3** open-weight models.
 
+### 5.3 Key design decisions (summary)
+
+Consolidated from throughout this section, for a single reference point:
+
+| Decision | Rationale |
+|---|---|
+| Risk level decided by deterministic code, never the LLM | Patient-safety: a hallucinated risk level is a clinical hazard (§5) |
+| Vision + reasoning behind two swappable functions, one interface | Lets `MODEL_PROVIDER` change (mock/ollama/bedrock) without touching app/DB/frontend code |
+| Start with `mock`, then `ollama`, before `bedrock` | Avoided cloud-billing risk while AWS account/IAM access was unconfirmed |
+| Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments, once AWS access lands |
+| Every provider degrades to deterministic mock text on failure | Check-in flow — and the demo — never hard-fails on a model-call error |
+| EC2 + Docker Compose over Elastic Beanstalk | Maps directly onto the existing 3-service compose file with no extra `Dockerrun.aws.json` translation layer, given the timebox |
+
 ## 6. Database Design
 
 SQLAlchemy ORM models, defined in [`backend/app/models.py`](../backend/app/models.py).
@@ -207,7 +222,34 @@ docs available at `/docs` when the backend is running.
 Auth: mock only (no real login system) — a role toggle (Patient/Nurse) in the
 frontend, per MVP scope for the hackathon timebox.
 
-## 8. Deployment Guide
+## 8. Setup Instructions
+
+Full detail (exact commands, prerequisites, verified versions) lives in
+`README.md` — this is the short version for a reader who just needs to get
+the app running.
+
+**Fastest path (no Docker, no Ollama, no AWS):**
+1. `cd backend && pip install -r requirements.txt`
+2. Set `DATABASE_URL=sqlite:///./postop.sqlite3` and `MODEL_PROVIDER=mock`
+3. `python -m app.seed` (seeds 5 synthetic patients)
+4. `uvicorn app.main:app --port 8000 --reload`
+5. `cd frontend && npm install && npm run dev` → http://localhost:5173
+
+**Full stack via Docker Compose** (closest to the real deployment): `docker
+compose up --build` from the repo root, then
+`docker compose exec backend python -m app.seed`. Frontend on
+http://localhost, backend on http://localhost:8000. See
+`README.md § Running the full stack with Docker Compose`.
+
+**Switching model providers** is a single env var (`MODEL_PROVIDER=mock` /
+`ollama` / `bedrock`) — see `README.md`'s per-provider "Running with ..."
+sections for the exact setup each one needs (Ollama models to pull; Bedrock
+env vars + AWS credential chain).
+
+**Requirements:** Python 3.11+, Node 18+ (verified on Python 3.14 / Node 26);
+Docker + Docker Compose for the containerized path.
+
+## 9. Deployment Guide
 
 **Local (fastest path, no Docker/Ollama):** SQLite + `mock` provider — see
 `README.md` "Quick start" section for exact commands.
@@ -233,7 +275,7 @@ run once AWS access lands. `TODO`: deployment URL, login credentials, and
 confirmation this was actually run against the real account — do not
 fabricate these ahead of an actual deploy.
 
-## 9. Challenges
+## 10. Challenges
 
 - **AWS IAM access blocked on the org-managed hackathon account.** The
   `hackathon-team03` AWS account is centrally managed by the event
@@ -263,7 +305,7 @@ fabricate these ahead of an actual deploy.
   (live Bedrock behavior once credentials land, actual EC2 deploy issues,
   model quality differences observed between Ollama and Bedrock, etc.).
 
-## 10. Future Enhancements
+## 11. Future Enhancements
 
 - Move wound-photo storage to **S3** instead of the current local
   `uploads/` Docker volume — needed for any multi-instance or ephemeral
@@ -286,6 +328,57 @@ fabricate these ahead of an actual deploy.
 - A/B comparison harness between the Ollama and Bedrock providers on the same
   seeded photos, to quantify vision-quality differences before committing to
   one backend for production.
+
+## 12. AI Usage Summary
+
+This section is the Confluence-upload-ready summary of AI usage on this
+project — distinct from the teammate-owned presentation slide's AI Usage
+Disclosure, and distinct from [Section 5](#5-ai-architecture)'s technical
+architecture writeup. Two separate categories of AI use:
+
+### Runtime AI (what the deployed app itself calls)
+
+A two-layer pipeline (vision extraction, then reasoning/language generation)
+behind a swappable provider interface:
+
+- **Intended production:** AWS Bedrock, **Anthropic Claude Haiku 4.5** — a
+  single multimodal model handles both the vision-extraction call and the
+  reasoning call, via `boto3`. Not yet run against live AWS (see §10).
+- **Local dev / live-demo fallback:** self-hosted **Ollama**, running
+  `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) as two separate
+  open-weight models.
+- **Deterministic `mock` provider:** no AI model at all — used as the
+  zero-dependency default and as every provider's failure-fallback target.
+- **Explicitly not AI:** the low/medium/high risk decision itself
+  (`backend/app/risk.py`) — a hard-coded, testable rule engine. This is the
+  single most important AI-usage fact for judges: the AI extracts and
+  writes, it does not decide.
+
+### Development tool: Claude Code
+
+Significant parts of this codebase were built with **Claude Code**
+(Anthropic's CLI coding agent), used interactively throughout the hackathon
+for: implementing the Bedrock and Ollama provider modules and their pytest
+suites (with AWS/Ollama calls mocked so tests run without live
+credentials/servers), the Docker/Compose/EC2 deployment scaffolding, and this
+documentation set. Work was explicitly scoped each session to what didn't
+require live AWS access, since IAM/SSO credentials were pending from
+organizers throughout — see §10.
+
+### Lessons learned so far
+
+- Keeping the safety-critical decision (risk level) *outside* any LLM call,
+  structurally rather than just by prompt instruction, was worth the small
+  added orchestration cost — see the LLM-can't-override-risk-level test in
+  `backend/tests/test_bedrock.py`.
+- Designing the provider interface (`analyze_wound_photo` /
+  `synthesize_risk`) before writing any specific provider paid off directly:
+  adding Bedrock as a third provider next to mock/Ollama took no changes to
+  the interface, app logic, DB, or frontend.
+- Building and testing the Bedrock integration against a *mocked* boto3
+  client (rather than waiting for live AWS access) meant the AWS IAM
+  blocker cost zero implementation time, even though it's still blocking
+  the live demo path.
 
 ---
 
