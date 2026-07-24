@@ -32,3 +32,18 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
     else:
         from . import mock as backend
     return backend.synthesize_risk(vision, symptoms)
+
+
+def ask_question(patient_context: dict, question: str) -> str:
+    """Free-text Q&A: answer a patient's question about their recovery,
+    grounded in their own check-in history. Plain-language only -- no
+    diagnosis, no risk-level authority (that stays in risk.py regardless of
+    what this call returns)."""
+    provider = settings.model_provider.lower()
+    if provider == "ollama":
+        from . import ollama as backend
+    elif provider == "bedrock":
+        from . import bedrock as backend
+    else:
+        from . import mock as backend
+    return backend.ask_question(patient_context, question)

@@ -3,6 +3,7 @@ import { submitCheckin } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import Toast from "./Toast";
+import AskChatBox from "./AskChatBox";
 import { recoveryDay } from "../recoveryDay";
 
 export default function CheckinForm({ patient }) {
@@ -48,6 +49,7 @@ export default function CheckinForm({ patient }) {
   }
 
   return (
+    <>
     <div className="card">
       <h2>Daily check-in</h2>
       <p className="muted">
@@ -137,5 +139,7 @@ export default function CheckinForm({ patient }) {
       )}
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
+    <AskChatBox patientId={patient.id} />
+    </>
   );
 }

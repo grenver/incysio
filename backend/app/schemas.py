@@ -62,3 +62,11 @@ class AlertOut(BaseModel):
     risk_level: str
     status: str
     created_at: datetime
+
+
+class AskRequest(BaseModel):
+    question: str
+
+
+class AskResponse(BaseModel):
+    answer: str

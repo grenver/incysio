@@ -169,3 +169,32 @@ def test_synthesize_risk_ignores_llm_supplied_risk_level():
     expected_level, _, _ = score_risk(vision, symptoms)
     assert result.risk_level == expected_level
     assert result.risk_level == "low"
+
+
+# --- ask_question --------------------------------------------------------------
+
+def test_ask_question_parses_valid_json_response():
+    payload = {"answer": "A little redness at the edges is normal this soon after surgery."}
+    patcher, client = _patched_client(_fake_response(json.dumps(payload)))
+    context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
+    with patcher:
+        answer = bedrock.ask_question(context, "Is some redness normal?")
+    client.invoke_model.assert_called_once()
+    assert answer == payload["answer"]
+
+
+def test_ask_question_falls_back_to_mock_on_client_error():
+    patcher, _ = _patched_client(invoke_side_effect=RuntimeError("boom"))
+    context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
+    with patcher:
+        answer = bedrock.ask_question(context, "Is a fever normal?")
+    assert answer.startswith("[bedrock unavailable:")
+    assert "fever" in answer.lower() or "temperature" in answer.lower()
+
+
+def test_ask_question_falls_back_to_mock_on_empty_answer():
+    patcher, _ = _patched_client(_fake_response(json.dumps({"answer": ""})))
+    context = {"procedure": "Total knee replacement", "latest_risk_level": "low"}
+    with patcher:
+        answer = bedrock.ask_question(context, "Is some redness normal?")
+    assert answer.startswith("[bedrock unavailable:")

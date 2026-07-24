@@ -33,6 +33,16 @@ export async function submitCheckin(patientId, symptoms, photoFile) {
   return r.json();
 }
 
+export async function askQuestion(patientId, question) {
+  const r = await fetch(`/api/patients/${patientId}/ask`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  if (!r.ok) throw new Error("ask failed");
+  return r.json();
+}
+
 export async function listAlerts(status) {
   const q = status ? `?status=${status}` : "";
   const r = await fetch(`/api/alerts${q}`);

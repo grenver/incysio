@@ -14,8 +14,11 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .db import get_db, init_db
 from .models import Alert, Checkin, Patient
+from .models_ai import ask_question
 from .schemas import (
     AlertOut,
+    AskRequest,
+    AskResponse,
     CheckinOut,
     PatientOut,
     PatientSummary,
@@ -142,6 +145,34 @@ async def create_checkin(
         image_bytes=image_bytes,
         photo_url=photo_url,
     )
+
+
+# ------------------------------------------------------------------ ask
+@app.post("/api/patients/{patient_id}/ask", response_model=AskResponse)
+def ask_patient_question(
+    patient_id: int, body: AskRequest, db: Session = Depends(get_db)
+) -> AskResponse:
+    """Free-text Q&A about a patient's own recovery. Stateless -- no message
+    history persistence, grounded only in their latest check-in."""
+    patient = db.get(Patient, patient_id)
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+
+    latest = (
+        db.query(Checkin)
+        .filter(Checkin.patient_id == patient_id)
+        .order_by(Checkin.created_at.desc())
+        .first()
+    )
+    patient_context = {
+        "procedure": patient.procedure,
+        "surgery_date": patient.surgery_date.isoformat(),
+        "latest_risk_level": latest.risk_level if latest else None,
+        "latest_symptoms": latest.symptoms if latest else None,
+        "latest_vision_findings": latest.vision_output if latest else None,
+    }
+    answer = ask_question(patient_context, body.question)
+    return AskResponse(answer=answer)
 
 
 # ------------------------------------------------------------------ alerts

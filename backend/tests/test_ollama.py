@@ -98,3 +98,21 @@ def test_synthesize_risk_falls_back_to_mock_text_but_keeps_deterministic_decisio
     assert result.risk_score == expected_score
     assert result.triggered_flags == expected_flags
     assert "ollama reasoning unavailable" in result.rationale
+
+
+# --- ask_question ----------------------------------------------------------------
+
+def test_ask_question_parses_valid_json_response():
+    payload = {"answer": "That level of soreness is typical this early in recovery."}
+    context = {"procedure": "Laparoscopic appendectomy", "latest_risk_level": "low"}
+    with patch.object(ollama.httpx, "post", return_value=_fake_httpx_response(json.dumps(payload))):
+        answer = ollama.ask_question(context, "Is this much pain normal?")
+    assert answer == payload["answer"]
+
+
+def test_ask_question_falls_back_to_mock_on_connection_error():
+    context = {"procedure": "Laparoscopic appendectomy", "latest_risk_level": "low"}
+    with patch.object(ollama.httpx, "post", side_effect=ollama.httpx.ConnectError("refused")):
+        answer = ollama.ask_question(context, "Is a fever normal?")
+    assert answer.startswith("[ollama unavailable:")
+    assert "fever" in answer.lower() or "temperature" in answer.lower()

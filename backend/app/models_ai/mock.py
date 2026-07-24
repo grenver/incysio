@@ -84,3 +84,56 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
         nurse_summary=nurse_summary,
         triggered_flags=flags,
     )
+
+
+def ask_question(patient_context: dict, question: str) -> str:
+    """Deterministic templated answer -- keyword-matches the question against
+    a few common recovery topics, falling back to a generic safe response."""
+    q = question.lower()
+    level = (patient_context.get("latest_risk_level") or "").lower()
+    procedure = patient_context.get("procedure", "your procedure")
+
+    if any(w in q for w in ("fever", "temperature", "hot")):
+        return (
+            "A low-grade temperature can be normal in the first day or two after "
+            f"{procedure}, but a fever of 38.5°C or higher, or one that keeps rising, "
+            "is a reason to contact your care team. Keep taking your temperature at "
+            "the same time each day so you can track the trend."
+        )
+    if any(w in q for w in ("pain", "hurt", "sore")):
+        return (
+            "Some pain is expected as you heal, and it should gradually ease day by "
+            "day. Take your prescribed pain medication as directed. If pain suddenly "
+            "gets worse instead of better, or spikes sharply, let your care team know."
+        )
+    if any(w in q for w in ("shower", "bath", "wet", "water")):
+        return (
+            "In general, keep the incision area clean and dry unless your surgeon "
+            "gave you different instructions. Avoid soaking (baths, pools, hot tubs) "
+            "until your care team confirms the incision has fully closed."
+        )
+    if any(w in q for w in ("discharge", "drain", "fluid", "leak")):
+        return (
+            "A small amount of clear or light pink fluid can be normal early on. "
+            "Cloudy, yellow, green, or foul-smelling discharge is not, and should be "
+            "reported to your care team -- that's part of what today's check-in "
+            "already watches for."
+        )
+    if any(w in q for w in ("normal", "healing", "ok", "okay", "fine")):
+        if level == "high":
+            return (
+                "Based on your most recent check-in, your care team is already "
+                "reviewing your case closely. Please don't wait on this one -- reach "
+                "out to your surgical clinic if you haven't already."
+            )
+        return (
+            "Based on your most recent check-in, things look on track. Keep doing "
+            "your daily check-ins so any change gets caught early."
+        )
+
+    return (
+        "Thanks for the question. I can share general recovery guidance, but for "
+        "anything specific to your situation, your care team has the full picture "
+        "from your check-ins and can advise directly. If anything feels urgent, "
+        "don't wait for a check-in -- contact them now."
+    )

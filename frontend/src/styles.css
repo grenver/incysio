@@ -191,6 +191,16 @@ body {
 .watchlist-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-watch { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
 
+/* ask chat */
+.chat-exchange { margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.chat-bubble { padding: 10px 14px; border-radius: 12px; max-width: 85%; line-height: 1.45; font-size: 14px; }
+.chat-question { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+.chat-answer { align-self: flex-start; background: var(--bg); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.chat-form { display: flex; gap: 8px; margin-top: 10px; }
+.chat-form input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.chat-form button { padding: 10px 18px; background: var(--brand); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.chat-form button:disabled { opacity: 0.6; cursor: default; }
+
 /* mobile */
 @media (max-width: 600px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }

@@ -47,6 +47,17 @@ nurse-facing text. Return ONLY JSON with keys:
 }
 Do NOT change the risk level -- it is already decided. Match the tone to the level."""
 
+_ASK_PROMPT = """You are a post-op recovery assistant answering a patient's question \
+about their own recovery. Use the patient context (procedure, day post-op, latest \
+risk level, recent symptoms) to ground your answer, but do NOT diagnose and do NOT \
+state or imply a different risk level than what's given. If the question suggests \
+something urgent, tell them to contact their care team now rather than wait. Return \
+ONLY JSON with key:
+{
+  "answer": "2-4 sentences, warm, plain language, no jargon"
+}
+Do not add commentary before or after the JSON."""
+
 _client = None
 
 
@@ -146,3 +157,22 @@ def synthesize_risk(vision: VisionFindings, symptoms: dict) -> RiskResult:
         result = mock.synthesize_risk(vision, symptoms)
         result.rationale = f"[bedrock reasoning unavailable: {exc}] " + result.rationale
         return result
+
+
+def ask_question(patient_context: dict, question: str) -> str:
+    prompt = (
+        _ASK_PROMPT
+        + "\n\nPATIENT CONTEXT:\n"
+        + json.dumps(patient_context, indent=2)
+        + f"\n\nQUESTION: {question}"
+    )
+    try:
+        raw = _invoke([{"type": "text", "text": prompt}], max_tokens=400)
+        data = _extract_json(raw)
+        answer = (data.get("answer") or "").strip()
+        if not answer:
+            raise ValueError("empty answer from model")
+        return answer
+    except Exception as exc:  # noqa: BLE001 -- degrade to deterministic templates
+        answer = mock.ask_question(patient_context, question)
+        return f"[bedrock unavailable: {exc}] " + answer
