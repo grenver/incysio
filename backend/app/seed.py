@@ -9,7 +9,7 @@ Run:  python -m app.seed
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from .config import settings
 from .db import SessionLocal, init_db
@@ -64,6 +64,15 @@ _SCENARIOS: list[dict] = [
         "name": "Maria Chen",
         "procedure": "Total knee replacement",
         "days_ago": 6,
+        "discharge_instructions": (
+            "Keep your knee elevated above heart level when resting. Use crutches or "
+            "a walker for the first 2 weeks -- do not put full weight on the leg until "
+            "your surgeon clears you. Ice 20 minutes at a time, several times a day, "
+            "to control swelling. Do your physical therapy exercises daily. Take "
+            "blood thinners exactly as prescribed to prevent clots -- watch for calf "
+            "pain or swelling and call immediately if it occurs."
+        ),
+        "next_appointment_days": 14,
         "timeline": [  # healing well throughout
             (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
                             observations="Clean incision, mild expected redness."),
@@ -80,6 +89,15 @@ _SCENARIOS: list[dict] = [
         "name": "James Okoro",
         "procedure": "Laparoscopic appendectomy",
         "days_ago": 5,
+        "discharge_instructions": (
+            "You may shower 24 hours after surgery, but avoid baths or swimming for "
+            "2 weeks. Gradually increase activity as tolerated; avoid heavy lifting "
+            "(more than 10 lbs) for 2 weeks. A small amount of clear drainage from "
+            "the incision sites is normal in the first day or two. Resume your "
+            "regular diet as tolerated. Follow up if you develop fever, spreading "
+            "redness, or worsening abdominal pain."
+        ),
+        "next_appointment_days": 10,
         "timeline": [
             (VisionFindings(redness="mild", swelling="mild", discharge="serous", confidence=0.84,
                             observations="Small serous drainage, mild redness."),
@@ -93,6 +111,15 @@ _SCENARIOS: list[dict] = [
         "name": "Priya Patel",
         "procedure": "Cesarean section",
         "days_ago": 4,
+        "discharge_instructions": (
+            "Keep the incision clean and dry; pat dry after showering, do not scrub. "
+            "No heavy lifting (nothing heavier than your baby) or driving for 2 "
+            "weeks. Wear loose, breathable clothing over the incision. Some cramping "
+            "and light bleeding is normal, but call your care team right away for "
+            "heavy bleeding (soaking a pad in under an hour), fever, or "
+            "foul-smelling discharge."
+        ),
+        "next_appointment_days": 7,
         "timeline": [  # clear deterioration -> the headline demo case
             (VisionFindings(redness="mild", swelling="mild", confidence=0.88,
                             observations="Incision clean, mild redness at edges."),
@@ -113,6 +140,14 @@ _SCENARIOS: list[dict] = [
         "name": "Robert Feld",
         "procedure": "Inguinal hernia repair",
         "days_ago": 3,
+        "discharge_instructions": (
+            "Avoid heavy lifting, straining, or strenuous activity for 4-6 weeks to "
+            "let the repair heal. Support the incision with a hand or small pillow "
+            "when coughing or sneezing. Mild groin discomfort and bruising is "
+            "normal. Call your care team right away if the wound edges appear to "
+            "open up, if you develop a fever, or if pain suddenly worsens."
+        ),
+        "next_appointment_days": 21,
         "timeline": [  # sudden spike: dehiscence + fever
             (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
                             observations="Healing normally, mild redness."),
@@ -127,6 +162,15 @@ _SCENARIOS: list[dict] = [
         "name": "Aisha Khan",
         "procedure": "Mastectomy",
         "days_ago": 2,
+        "discharge_instructions": (
+            "If you have a surgical drain, empty and record output twice daily; "
+            "your care team will tell you when it can be removed. Avoid raising "
+            "your arm above shoulder height on the surgical side until cleared. "
+            "Wear your compression garment as directed. Watch for fluid buildup "
+            "(seroma), increasing redness, or fever, and report any of these "
+            "promptly."
+        ),
+        "next_appointment_days": 12,
         "timeline": [  # low-confidence guard demonstrator
             (VisionFindings(redness="mild", swelling="none", confidence=0.38,
                             observations="Image blurry / poorly lit; low-confidence read."),
@@ -150,7 +194,11 @@ def seed() -> None:
         for sc in _SCENARIOS:
             surgery_date = now - timedelta(days=sc["days_ago"] + 1)
             patient = Patient(
-                name=sc["name"], procedure=sc["procedure"], surgery_date=surgery_date
+                name=sc["name"],
+                procedure=sc["procedure"],
+                surgery_date=surgery_date,
+                discharge_instructions=sc["discharge_instructions"],
+                next_appointment=date.today() + timedelta(days=sc["next_appointment_days"]),
             )
             db.add(patient)
             db.flush()

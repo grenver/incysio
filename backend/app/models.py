@@ -4,10 +4,12 @@ A checkin stores the raw symptom form, the vision model's structured output
 (JSON), and the reasoning layer's synthesized result (risk + messages).
 An alert is created when a checkin is escalated (medium/high risk).
 """
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     JSON,
+    Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -30,6 +32,13 @@ class Patient(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     procedure: Mapped[str] = mapped_column(String(200), nullable=False)
     surgery_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    # Pre-op-to-follow-up journey fields. discharge_instructions is the
+    # doctor's plain-text post-op guidance, shown to the patient and used as
+    # direct grounding context for ask_question() (see models_ai/*.py).
+    discharge_instructions: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    next_appointment: Mapped[date | None] = mapped_column(Date, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
     checkins: Mapped[list["Checkin"]] = relationship(
@@ -67,14 +76,25 @@ class Checkin(Base):
 
 
 class Note(Base):
-    """A short clinical note a nurse leaves for a patient -- one-way,
-    nurse-to-patient. Deliberately simple: no threading, no read receipts."""
+    """A short note tied to a patient. Two kinds, distinguished by `source`:
+
+    - "nurse" (default): a nurse-authored message TO the patient -- shown on
+      the patient's check-in view as "a message from your care team".
+    - "ai_concern": deterministically created by the backend (never the LLM
+      itself -- see services.py/main.py) when ask_question()'s concern_flag
+      comes back true. Forwards the patient's question + the AI's stated
+      concern_reason to the nurse. Never shown to the patient
+      (visible_to_patient=False) -- it's a one-way patient-to-nurse signal,
+      the mirror image of the "nurse" kind.
+    """
 
     __tablename__ = "notes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="nurse")  # nurse|ai_concern
+    visible_to_patient: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
 
