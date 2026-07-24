@@ -5,6 +5,7 @@ import WatchlistTags from "./WatchlistTags";
 import Toast from "./Toast";
 import AskChatBox from "./AskChatBox";
 import LatestNote from "./LatestNote";
+import CareTeamReviewed from "./CareTeamReviewed";
 import { recoveryDay } from "../recoveryDay";
 
 export default function CheckinForm({ patient }) {
@@ -51,6 +52,7 @@ export default function CheckinForm({ patient }) {
 
   return (
     <>
+    <CareTeamReviewed patientId={patient.id} />
     <LatestNote patientId={patient.id} />
     <div className="card">
       <h2>Daily check-in</h2>
