@@ -6,6 +6,7 @@ import Toast from "./Toast";
 import AskChatBox from "./AskChatBox";
 import LatestNote from "./LatestNote";
 import CareTeamReviewed from "./CareTeamReviewed";
+import CareTeamRoster from "./CareTeamRoster";
 import { recoveryDay } from "../recoveryDay";
 import { SYMPTOM_ICONS } from "../symptomIcons";
 
@@ -145,6 +146,7 @@ export default function CheckinForm({ patient }) {
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
     <AskChatBox patientId={patient.id} />
+    <CareTeamRoster />
     </>
   );
 }
