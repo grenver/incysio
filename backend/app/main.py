@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db, init_db
+from .followup import FollowupPriority, compute_followup_priority
 from .models import Alert, Checkin, Note, Patient
 from .models_ai import ask_question
 from .schemas import (
@@ -20,12 +21,31 @@ from .schemas import (
     AskRequest,
     AskResponse,
     CheckinOut,
+    FollowupOut,
     NoteIn,
     NoteOut,
     PatientOut,
     PatientSummary,
 )
 from .services import process_checkin
+
+
+def _checkin_to_dict(c: Checkin) -> dict:
+    """Adapt an ORM Checkin row to the plain dict shape compute_followup_priority
+    (and, by the same convention, score_risk) expect -- keeps followup.py
+    testable with plain dicts, no SQLAlchemy coupling."""
+    return {"risk_level": c.risk_level, "vision_output": c.vision_output, "symptoms": c.symptoms}
+
+
+def _followup_for(db: Session, patient_id: int) -> FollowupPriority:
+    recent = (
+        db.query(Checkin)
+        .filter(Checkin.patient_id == patient_id)
+        .order_by(Checkin.created_at.asc())
+        .all()
+    )
+    return compute_followup_priority([_checkin_to_dict(c) for c in recent])
+
 
 app = FastAPI(title="Post-Op Recovery Assistant API", version="0.1.0")
 
@@ -71,16 +91,20 @@ def list_patients(db: Session = Depends(get_db)) -> list[PatientSummary]:
             .filter(Alert.patient_id == p.id, Alert.status == "open")
             .scalar()
         )
+        followup = _followup_for(db, p.id)
         summaries.append(
             PatientSummary(
                 id=p.id,
                 name=p.name,
                 procedure=p.procedure,
                 surgery_date=p.surgery_date,
+                next_appointment=p.next_appointment,
                 latest_risk_level=latest.risk_level if latest else None,
                 latest_risk_score=latest.risk_score if latest else None,
                 latest_checkin_at=latest.created_at if latest else None,
                 open_alerts=open_alerts or 0,
+                followup_priority=followup.priority,
+                er_recommended=followup.er_recommended,
             )
         )
 
@@ -111,6 +135,18 @@ def patient_checkins(patient_id: int, db: Session = Depends(get_db)) -> list[Che
         .order_by(Checkin.created_at.asc())
         .all()
     )
+
+
+@app.get("/api/patients/{patient_id}/followup", response_model=FollowupOut)
+def patient_followup(patient_id: int, db: Session = Depends(get_db)) -> FollowupOut:
+    """Computed (not stored) follow-up priority -- see app/followup.py for
+    the deterministic rules. Never influenced by ask_question()'s
+    concern_flag; that only ever creates a nurse-visible note (see the ask
+    endpoint below)."""
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    result = _followup_for(db, patient_id)
+    return FollowupOut(priority=result.priority, er_recommended=result.er_recommended, reasons=result.reasons)
 
 
 # ------------------------------------------------------------------ check-in
@@ -155,7 +191,14 @@ def ask_patient_question(
     patient_id: int, body: AskRequest, db: Session = Depends(get_db)
 ) -> AskResponse:
     """Free-text Q&A about a patient's own recovery. Stateless -- no message
-    history persistence, grounded only in their latest check-in."""
+    history persistence, grounded in their latest check-in AND their
+    discharge_instructions (direct context injection, see models_ai/*.py).
+
+    If the model's concern_flag comes back true, this endpoint -- not the
+    LLM -- deterministically forwards the question to the nurse as an
+    ai_concern note. That "if flag true, always notify" rule is a fixed
+    piece of code, exactly like risk.py's rules; the LLM only ever supplies
+    the flag/reason, never acts on it."""
     patient = db.get(Patient, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
@@ -169,36 +212,64 @@ def ask_patient_question(
     patient_context = {
         "procedure": patient.procedure,
         "surgery_date": patient.surgery_date.isoformat(),
+        "discharge_instructions": patient.discharge_instructions,
         "latest_risk_level": latest.risk_level if latest else None,
         "latest_symptoms": latest.symptoms if latest else None,
         "latest_vision_findings": latest.vision_output if latest else None,
     }
-    answer = ask_question(patient_context, body.question)
-    return AskResponse(answer=answer)
+    result = ask_question(patient_context, body.question)
+
+    if result.concern_flag:
+        db.add(
+            Note(
+                patient_id=patient_id,
+                text=(
+                    f'Patient asked: "{body.question}"\n'
+                    f"AI-flagged concern: {result.concern_reason}"
+                ),
+                source="ai_concern",
+                visible_to_patient=False,
+            )
+        )
+        db.commit()
+
+    return AskResponse(
+        answer=result.answer,
+        concern_flag=result.concern_flag,
+        concern_reason=result.concern_reason,
+    )
 
 
 # ------------------------------------------------------------------ notes
 @app.get("/api/patients/{patient_id}/notes", response_model=list[NoteOut])
-def list_notes(patient_id: int, db: Session = Depends(get_db)) -> list[Note]:
-    """Nurse-to-patient notes, newest first -- so the patient view can just
-    take the first one as "the latest message from your care team"."""
+def list_notes(
+    patient_id: int, visible_to_patient: bool | None = None, db: Session = Depends(get_db)
+) -> list[Note]:
+    """Notes for a patient, newest first. Two kinds live in the same table
+    (see models.Note) -- pass ?visible_to_patient=true to get only the
+    nurse-authored, patient-facing ones (what the patient view should use so
+    it never surfaces an ai_concern note back to the patient it's about).
+    The nurse view calls this with no filter to see both kinds."""
     if not db.get(Patient, patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
-    return (
-        db.query(Note)
-        .filter(Note.patient_id == patient_id)
-        .order_by(Note.created_at.desc())
-        .all()
-    )
+    q = db.query(Note).filter(Note.patient_id == patient_id)
+    if visible_to_patient is not None:
+        q = q.filter(Note.visible_to_patient == visible_to_patient)
+    return q.order_by(Note.created_at.desc()).all()
 
 
 @app.post("/api/patients/{patient_id}/notes", response_model=NoteOut)
 def create_note(patient_id: int, body: NoteIn, db: Session = Depends(get_db)) -> Note:
+    """Nurse-authored note to the patient. source/visible_to_patient are not
+    caller-supplied -- always "nurse"/True here; the only other way a Note
+    gets created is the deterministic ai_concern path in the ask endpoint."""
     if not db.get(Patient, patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
     if not body.text.strip():
         raise HTTPException(status_code=422, detail="Note text cannot be empty")
-    note = Note(patient_id=patient_id, text=body.text.strip())
+    note = Note(
+        patient_id=patient_id, text=body.text.strip(), source="nurse", visible_to_patient=True
+    )
     db.add(note)
     db.commit()
     db.refresh(note)

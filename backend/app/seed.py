@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from .config import settings
 from .db import SessionLocal, init_db
-from .models import Alert, Checkin, Patient
+from .models import Alert, Checkin, Note, Patient
 from .models_ai import synthesize_risk
 from .models_ai.schemas import VisionFindings
 
@@ -186,6 +186,7 @@ def seed() -> None:
     try:
         # Idempotent-ish: clear existing seed data first.
         db.query(Alert).delete()
+        db.query(Note).delete()
         db.query(Checkin).delete()
         db.query(Patient).delete()
         db.commit()
