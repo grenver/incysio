@@ -16,15 +16,16 @@ export default function LoginScreen({ onLogin }) {
 
   return (
     <div className="login-screen">
-      <div className="login-card card">
-        <div className="brand login-brand">
-          <span className="logo">✚</span>
-          <div>
-            <div className="brand-name">Post-Op Recovery Assistant</div>
-            <div className="brand-sub">Wound photo monitoring · demo</div>
-          </div>
-        </div>
+      <div className="login-hero">
+        <span className="logo logo-lg">✚</span>
+        <h1>Catch infection risk before it becomes a readmission</h1>
+        <p className="muted">
+          Daily photo + symptom check-ins, triaged automatically — patients
+          get instant guidance, nurses only see what actually needs a human.
+        </p>
+      </div>
 
+      <div className="login-card card">
         <div className="role-switch login-tabs">
           <button
             type="button"
