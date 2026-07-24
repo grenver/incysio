@@ -48,6 +48,11 @@ services:
       - uploads:/app/uploads
     ports:
       - "8000:8000"
+    # host.docker.internal is automatic on Docker Desktop (Mac/Windows) but
+    # not on native Linux (e.g. the EC2 deploy target) -- this makes it
+    # resolve there too, via Docker's host-gateway alias (20.10+).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   frontend:
     build: ./frontend
