@@ -69,8 +69,24 @@ body {
 
 .content { max-width: 920px; margin: 0 auto; padding: 24px; }
 .patient-view { max-width: 560px; margin: 0 auto; }
-.patient-picker { display: block; margin-bottom: 12px; }
+.patient-view-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.patient-picker { margin: 0; }
 .patient-picker select { margin-left: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border); }
+
+.a11y-toggle {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.a11y-toggle.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+/* accessibility mode: larger text + higher contrast, patient view only */
+.a11y-mode { font-size: 18px; }
+.a11y-mode .card { border-width: 2px; border-color: #000; }
+.a11y-mode .muted { color: #333; }
+.a11y-mode .risk-badge { font-size: 15px; padding: 5px 14px; }
+.a11y-mode .checkin-form button,
+.a11y-mode .chat-form button,
+.a11y-mode button[type="submit"] { font-size: 17px; padding: 14px; }
 
 .card {
   background: var(--card);

@@ -19,6 +19,7 @@ export default function App() {
   const [patients, setPatients] = useState([]);
   const [patientId, setPatientId] = useState(null);
   const [patientsLoading, setPatientsLoading] = useState(true);
+  const [a11yMode, setA11yMode] = useState(false); // larger text + high contrast, patient view only
 
   useEffect(() => {
     listPatients().then((p) => {
@@ -85,20 +86,30 @@ export default function App() {
         {patientsLoading ? (
           <Spinner label="Loading…" />
         ) : role === "patient" ? (
-          <div className="patient-view">
-            <label className="patient-picker muted small">
-              Signed in as (mock):{" "}
-              <select
-                value={patientId ?? ""}
-                onChange={(e) => setPatientId(e.target.value)}
+          <div className={`patient-view ${a11yMode ? "a11y-mode" : ""}`}>
+            <div className="patient-view-controls">
+              <label className="patient-picker muted small">
+                Signed in as (mock):{" "}
+                <select
+                  value={patientId ?? ""}
+                  onChange={(e) => setPatientId(e.target.value)}
+                >
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className={`a11y-toggle ${a11yMode ? "active" : ""}`}
+                onClick={() => setA11yMode((v) => !v)}
+                aria-pressed={a11yMode}
               >
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {a11yMode ? "✓ " : ""}Larger text / high contrast
+              </button>
+            </div>
             {activePatient && <CheckinForm patient={activePatient} />}
           </div>
         ) : (
