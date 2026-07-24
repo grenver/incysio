@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getCheckins } from "../api";
+import { getCheckins, listAlerts, acknowledgeAlert } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
@@ -18,16 +18,41 @@ function fmtDate(s) {
 export default function PatientDetail({ patient, onBack }) {
   const [checkins, setCheckins] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [openAlert, setOpenAlert] = useState(null);
+  const [acking, setAcking] = useState(false);
+
+  function refreshAlerts(latestCheckinId) {
+    listAlerts("open").then((alerts) => {
+      const mine = alerts.find(
+        (a) => a.patient_id === patient.id && a.checkin_id === latestCheckinId
+      );
+      setOpenAlert(mine || null);
+    });
+  }
 
   useEffect(() => {
     setLoading(true);
     getCheckins(patient.id).then((c) => {
       setCheckins(c);
       setLoading(false);
+      const latestCheckin = c[c.length - 1];
+      if (latestCheckin) refreshAlerts(latestCheckin.id);
     });
   }, [patient.id]);
 
+  async function onAcknowledge() {
+    if (!openAlert) return;
+    setAcking(true);
+    try {
+      await acknowledgeAlert(openAlert.id);
+      setOpenAlert(null);
+    } finally {
+      setAcking(false);
+    }
+  }
+
   const latest = checkins[checkins.length - 1];
+  const dayOne = checkins[0];
 
   return (
     <div>
@@ -50,6 +75,12 @@ export default function PatientDetail({ patient, onBack }) {
           )}
         </div>
         <WatchlistTags procedure={patient.procedure} />
+
+        {openAlert && (
+          <button className="ack-button" onClick={onAcknowledge} disabled={acking}>
+            {acking ? "Marking reviewed…" : "✓ Mark as reviewed"}
+          </button>
+        )}
 
         {loading && <Spinner label="Loading check-in history…" />}
         {!loading && checkins.length === 0 && (
@@ -110,6 +141,23 @@ export default function PatientDetail({ patient, onBack }) {
           ))}
         </div>
       </div>
+      )}
+
+      {checkins.length > 1 && dayOne.photo_url && latest.photo_url && dayOne.id !== latest.id && (
+        <div className="card">
+          <h3>Day 1 vs. latest</h3>
+          <div className="photo-compare">
+            <div className="photo-compare-item">
+              <img src={dayOne.photo_url} alt="day 1 incision" />
+              <span className="muted small">{fmtDate(dayOne.created_at)} · Day 1</span>
+            </div>
+            <span className="photo-compare-arrow">→</span>
+            <div className="photo-compare-item">
+              <img src={latest.photo_url} alt="latest incision" />
+              <span className="muted small">{fmtDate(latest.created_at)} · Latest</span>
+            </div>
+          </div>
+        </div>
       )}
 
       {checkins.length > 0 && <CheckinHistoryTable checkins={checkins} />}
