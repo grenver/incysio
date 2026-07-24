@@ -1,4 +1,5 @@
 import { watchlistFor } from "../procedureWatchlist";
+import { iconFor } from "../symptomIcons";
 
 export default function WatchlistTags({ procedure }) {
   return (
@@ -7,7 +8,7 @@ export default function WatchlistTags({ procedure }) {
       <div className="watchlist-tags">
         {watchlistFor(procedure).map((item) => (
           <span key={item} className="tag tag-watch">
-            {item}
+            <span aria-hidden="true">{iconFor(item)}</span> {item}
           </span>
         ))}
       </div>

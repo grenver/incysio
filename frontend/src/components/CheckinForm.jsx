@@ -7,6 +7,7 @@ import AskChatBox from "./AskChatBox";
 import LatestNote from "./LatestNote";
 import CareTeamReviewed from "./CareTeamReviewed";
 import { recoveryDay } from "../recoveryDay";
+import { SYMPTOM_ICONS } from "../symptomIcons";
 
 export default function CheckinForm({ patient }) {
   const [pain, setPain] = useState(3);
@@ -72,7 +73,7 @@ export default function CheckinForm({ patient }) {
         {preview && <img className="preview" src={preview} alt="incision preview" />}
 
         <label>
-          Pain level: <strong>{pain}/10</strong>
+          {SYMPTOM_ICONS.pain} Pain level: <strong>{pain}/10</strong>
           <input
             type="range"
             min="0"
@@ -83,7 +84,7 @@ export default function CheckinForm({ patient }) {
         </label>
 
         <label>
-          Temperature (°C, optional)
+          {SYMPTOM_ICONS.fever} Temperature (°C, optional)
           <input
             type="number"
             step="0.1"
@@ -99,7 +100,7 @@ export default function CheckinForm({ patient }) {
             checked={discharge}
             onChange={(e) => setDischarge(e.target.checked)}
           />
-          I noticed discharge / drainage
+          {SYMPTOM_ICONS.discharge} I noticed discharge / drainage
         </label>
 
         <label className="checkbox">
@@ -108,7 +109,7 @@ export default function CheckinForm({ patient }) {
             checked={spreading}
             onChange={(e) => setSpreading(e.target.checked)}
           />
-          The redness seems to be spreading
+          {SYMPTOM_ICONS.redness} The redness seems to be spreading
         </label>
 
         <label>

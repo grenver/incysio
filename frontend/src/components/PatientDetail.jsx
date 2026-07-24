@@ -7,6 +7,7 @@ import CheckinHistoryTable from "./CheckinHistoryTable";
 import NurseNotes from "./NurseNotes";
 import Spinner from "./Spinner";
 import { recoveryDay } from "../recoveryDay";
+import { SYMPTOM_ICONS } from "../symptomIcons";
 
 function fmtDate(s) {
   return new Date(s).toLocaleDateString(undefined, {
@@ -123,19 +124,19 @@ export default function PatientDetail({ patient, onBack }) {
                 <RiskBadge level={c.risk_level} score={c.risk_score} />
               </div>
               <div className="timeline-tags">
-                <span className="tag">redness: {c.vision_output.redness}</span>
+                <span className="tag">{SYMPTOM_ICONS.redness} redness: {c.vision_output.redness}</span>
                 {c.vision_output.discharge !== "none" && (
                   <span className="tag tag-warn">
-                    {c.vision_output.discharge}
+                    {SYMPTOM_ICONS.discharge} {c.vision_output.discharge}
                   </span>
                 )}
                 {c.vision_output.wound_edge_separation && (
-                  <span className="tag tag-warn">dehiscence</span>
+                  <span className="tag tag-warn">{SYMPTOM_ICONS.dehiscence} dehiscence</span>
                 )}
                 {c.symptoms.fever_c && (
-                  <span className="tag">{c.symptoms.fever_c}°C</span>
+                  <span className="tag">{SYMPTOM_ICONS.fever} {c.symptoms.fever_c}°C</span>
                 )}
-                <span className="tag">pain {c.symptoms.pain_level}/10</span>
+                <span className="tag">{SYMPTOM_ICONS.pain} pain {c.symptoms.pain_level}/10</span>
               </div>
             </div>
           ))}

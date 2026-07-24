@@ -1,4 +1,5 @@
 import RiskBadge from "./RiskBadge";
+import { SYMPTOM_ICONS } from "../symptomIcons";
 
 function fmtDateTime(s) {
   return new Date(s).toLocaleString(undefined, {
@@ -40,8 +41,8 @@ export default function CheckinHistoryTable({ checkins }) {
                 <td>
                   <RiskBadge level={c.risk_level} score={c.risk_score} />
                 </td>
-                <td>{c.symptoms?.pain_level ?? "—"}/10</td>
-                <td>{c.symptoms?.fever_c ? `${c.symptoms.fever_c}°C` : "—"}</td>
+                <td>{SYMPTOM_ICONS.pain} {c.symptoms?.pain_level ?? "—"}/10</td>
+                <td>{c.symptoms?.fever_c ? `${SYMPTOM_ICONS.fever} ${c.symptoms.fever_c}°C` : "—"}</td>
                 <td className="muted small">{snippet(c.rationale)}</td>
               </tr>
             ))}
