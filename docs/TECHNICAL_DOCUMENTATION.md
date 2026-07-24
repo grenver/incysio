@@ -377,6 +377,24 @@ fabricate these ahead of an actual deploy.
 - A/B comparison harness between the Ollama and Bedrock providers on the same
   seeded photos, to quantify vision-quality differences before committing to
   one backend for production.
+- **Scalability considerations — `ask_question()`'s grounding.** The Q&A
+  feature grounds answers in a patient's discharge instructions via direct
+  context injection — the instructions text is simply included in the
+  prompt, no vector database, no embeddings, no retrieval step. At today's
+  scale (one short document per patient, a few hundred words) that's the
+  right-sized choice: a retrieval pipeline would add real infrastructure and
+  failure modes (embedding drift, index staleness, retrieval misses) for
+  zero benefit when the entire document already fits in a prompt. The
+  scaling path is explicit, though: if a patient's context grew to multiple
+  documents, full visit histories, or linked clinical literature, or the
+  patient population grew large enough that per-patient context stopped
+  fitting comfortably in a single prompt, a proper RAG pipeline (embeddings
+  + a vector store + retrieval) would become the right architecture. Because
+  `ask_question(patient_context, question)` is already the single seam
+  between the app and this logic — the same "swappable provider" interface
+  used for `analyze_wound_photo`/`synthesize_risk` — that swap would happen
+  entirely inside `models_ai/*.py` and wouldn't require touching the calling
+  code in `main.py` or the frontend.
 
 ## 12. AI Usage Summary
 
