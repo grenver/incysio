@@ -66,6 +66,18 @@ class Checkin(Base):
     )
 
 
+class Note(Base):
+    """A short clinical note a nurse leaves for a patient -- one-way,
+    nurse-to-patient. Deliberately simple: no threading, no read receipts."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 class Alert(Base):
     __tablename__ = "alerts"
 

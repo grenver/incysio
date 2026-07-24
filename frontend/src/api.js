@@ -43,6 +43,21 @@ export async function askQuestion(patientId, question) {
   return r.json();
 }
 
+export async function listNotes(patientId) {
+  const r = await fetch(`/api/patients/${patientId}/notes`);
+  return r.json();
+}
+
+export async function createNote(patientId, text) {
+  const r = await fetch(`/api/patients/${patientId}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!r.ok) throw new Error("note failed");
+  return r.json();
+}
+
 export async function listAlerts(status) {
   const q = status ? `?status=${status}` : "";
   const r = await fetch(`/api/alerts${q}`);

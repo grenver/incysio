@@ -4,6 +4,7 @@ import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
 import CheckinHistoryTable from "./CheckinHistoryTable";
+import NurseNotes from "./NurseNotes";
 import Spinner from "./Spinner";
 import { recoveryDay } from "../recoveryDay";
 
@@ -112,6 +113,8 @@ export default function PatientDetail({ patient, onBack }) {
       )}
 
       {checkins.length > 0 && <CheckinHistoryTable checkins={checkins} />}
+
+      <NurseNotes patientId={patient.id} />
     </div>
   );
 }

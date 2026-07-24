@@ -13,13 +13,15 @@ from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db, init_db
-from .models import Alert, Checkin, Patient
+from .models import Alert, Checkin, Note, Patient
 from .models_ai import ask_question
 from .schemas import (
     AlertOut,
     AskRequest,
     AskResponse,
     CheckinOut,
+    NoteIn,
+    NoteOut,
     PatientOut,
     PatientSummary,
 )
@@ -173,6 +175,34 @@ def ask_patient_question(
     }
     answer = ask_question(patient_context, body.question)
     return AskResponse(answer=answer)
+
+
+# ------------------------------------------------------------------ notes
+@app.get("/api/patients/{patient_id}/notes", response_model=list[NoteOut])
+def list_notes(patient_id: int, db: Session = Depends(get_db)) -> list[Note]:
+    """Nurse-to-patient notes, newest first -- so the patient view can just
+    take the first one as "the latest message from your care team"."""
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return (
+        db.query(Note)
+        .filter(Note.patient_id == patient_id)
+        .order_by(Note.created_at.desc())
+        .all()
+    )
+
+
+@app.post("/api/patients/{patient_id}/notes", response_model=NoteOut)
+def create_note(patient_id: int, body: NoteIn, db: Session = Depends(get_db)) -> Note:
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    if not body.text.strip():
+        raise HTTPException(status_code=422, detail="Note text cannot be empty")
+    note = Note(patient_id=patient_id, text=body.text.strip())
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note
 
 
 # ------------------------------------------------------------------ alerts
