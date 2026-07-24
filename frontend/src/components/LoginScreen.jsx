@@ -11,7 +11,7 @@ export default function LoginScreen({ onLogin }) {
 
   function onSubmit(e) {
     e.preventDefault();
-    onLogin(tab === "staff" ? "nurse" : "patient");
+    onLogin(tab); // "patient" | "staff"
   }
 
   return (
