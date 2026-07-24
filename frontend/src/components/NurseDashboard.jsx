@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listPatients } from "../api";
+import { listPatients, getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import PatientDetail from "./PatientDetail";
 import Spinner from "./Spinner";
@@ -14,16 +14,43 @@ function fmtWhen(s) {
   });
 }
 
+const RISK_LEVELS = ["high", "medium", "low"];
+
+function TrendArrow({ direction }) {
+  if (!direction) return null;
+  if (direction === "up") return <span className="trend trend-up" title="Risk score increased since the previous check-in">▲</span>;
+  if (direction === "down") return <span className="trend trend-down" title="Risk score decreased since the previous check-in">▼</span>;
+  return <span className="trend trend-flat" title="Risk score unchanged since the previous check-in">▬</span>;
+}
+
 export default function NurseDashboard() {
   const [patients, setPatients] = useState([]);
+  const [trends, setTrends] = useState({}); // patientId -> "up" | "down" | "flat"
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [riskFilters, setRiskFilters] = useState(new Set()); // empty = show all
+  const [procedureFilter, setProcedureFilter] = useState("");
 
   function refresh() {
     setLoading(true);
     listPatients().then((p) => {
       setPatients(p);
       setLoading(false);
+      // Trend: compare the last two check-ins' risk_score per patient.
+      // Small enough patient count that fetching each one's history
+      // client-side is fine -- no new backend endpoint needed.
+      Promise.all(
+        p.map((patient) =>
+          getCheckins(patient.id).then((checkins) => {
+            if (checkins.length < 2) return [patient.id, null];
+            const prev = checkins[checkins.length - 2].risk_score;
+            const latest = checkins[checkins.length - 1].risk_score;
+            const direction = latest > prev ? "up" : latest < prev ? "down" : "flat";
+            return [patient.id, direction];
+          })
+        )
+      ).then((entries) => setTrends(Object.fromEntries(entries)));
     });
   }
 
@@ -42,6 +69,24 @@ export default function NurseDashboard() {
   // Patients are already returned sorted highest-risk first, so the first
   // one with an open alert is the single most urgent case to surface.
   const topAlert = patients.find((p) => p.open_alerts > 0);
+
+  const procedures = [...new Set(patients.map((p) => p.procedure))].sort();
+
+  function toggleRiskFilter(level) {
+    setRiskFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(level)) next.delete(level);
+      else next.add(level);
+      return next;
+    });
+  }
+
+  const visiblePatients = patients.filter((p) => {
+    if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
+    if (riskFilters.size > 0 && !riskFilters.has(p.latest_risk_level)) return false;
+    if (procedureFilter && p.procedure !== procedureFilter) return false;
+    return true;
+  });
 
   return (
     <div>
@@ -84,6 +129,46 @@ export default function NurseDashboard() {
       )}
 
       {!loading && patients.length > 0 && (
+        <div className="dash-filters">
+          <input
+            type="text"
+            className="search-input"
+            placeholder="Search by name…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <div className="filter-chips">
+            {RISK_LEVELS.map((level) => (
+              <button
+                key={level}
+                className={`chip chip-${level} ${riskFilters.has(level) ? "chip-active" : ""}`}
+                onClick={() => toggleRiskFilter(level)}
+              >
+                {level.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <select
+            value={procedureFilter}
+            onChange={(e) => setProcedureFilter(e.target.value)}
+          >
+            <option value="">All procedures</option>
+            {procedures.map((proc) => (
+              <option key={proc} value={proc}>
+                {proc}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {!loading && patients.length > 0 && visiblePatients.length === 0 && (
+        <div className="empty-state">
+          <p className="muted">No patients match the current filters.</p>
+        </div>
+      )}
+
+      {!loading && visiblePatients.length > 0 && (
         <table className="patient-table">
           <thead>
             <tr>
@@ -96,7 +181,7 @@ export default function NurseDashboard() {
             </tr>
           </thead>
           <tbody>
-            {patients.map((p) => (
+            {visiblePatients.map((p) => (
               <tr
                 key={p.id}
                 className={`row-${p.latest_risk_level || "none"}`}
@@ -104,6 +189,7 @@ export default function NurseDashboard() {
               >
                 <td>
                   <RiskBadge level={p.latest_risk_level} score={p.latest_risk_score} />
+                  <TrendArrow direction={trends[p.id]} />
                 </td>
                 <td className="strong">{p.name}</td>
                 <td className="muted">{p.procedure}</td>
