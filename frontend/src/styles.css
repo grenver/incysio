@@ -95,7 +95,7 @@ body {
   border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer;
 }
 .checkin-form button:disabled { opacity: 0.6; cursor: default; }
-.preview { max-width: 220px; border-radius: 8px; border: 1px solid var(--border); }
+.preview { max-width: 220px; width: 100%; border-radius: 8px; border: 1px solid var(--border); }
 
 /* risk badge */
 .risk-badge {
@@ -190,3 +190,24 @@ body {
 .watchlist-label { display: block; margin-bottom: 6px; }
 .watchlist-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-watch { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+
+/* mobile */
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  .topbar-right { width: 100%; justify-content: space-between; }
+  .content { padding: 14px; }
+  .card { padding: 16px; }
+  .login-screen { padding: 16px; }
+  .login-card { max-width: 100%; }
+  .checkin-form input[type="number"],
+  .checkin-form input[type="email"],
+  .checkin-form input[type="password"],
+  .checkin-form textarea,
+  .checkin-form input[type="file"] { font-size: 16px; } /* avoids iOS auto-zoom on focus */
+  .checkin-form button { width: 100%; }
+  .result-head { flex-wrap: wrap; gap: 8px; }
+  .patient-table, .history-table { font-size: 12px; }
+  .patient-table th, .patient-table td { padding: 8px; }
+  .alert-banner { flex-wrap: wrap; }
+  .alert-banner-link { margin-left: 0; }
+}
