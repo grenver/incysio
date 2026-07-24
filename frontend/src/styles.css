@@ -174,6 +174,17 @@ body {
 .tag { font-size: 11px; padding: 2px 7px; background: #fff; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); }
 .tag-warn { color: var(--high); border-color: var(--high); font-weight: 600; }
 
+/* check-in history table */
+.history-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.history-table th {
+  position: sticky; top: 0; text-align: left; padding: 8px 12px;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.history-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.history-table tbody tr:last-child td { border-bottom: none; }
+
 /* watchlist */
 .watchlist { margin: 10px 0 0; }
 .watchlist-label { display: block; margin-bottom: 6px; }

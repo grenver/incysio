@@ -3,6 +3,7 @@ import { getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
+import CheckinHistoryTable from "./CheckinHistoryTable";
 import Spinner from "./Spinner";
 import { recoveryDay } from "../recoveryDay";
 
@@ -109,6 +110,8 @@ export default function PatientDetail({ patient, onBack }) {
         </div>
       </div>
       )}
+
+      {checkins.length > 0 && <CheckinHistoryTable checkins={checkins} />}
     </div>
   );
 }
