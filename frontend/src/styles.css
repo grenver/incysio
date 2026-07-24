@@ -80,6 +80,7 @@ body {
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .strong, .strong td { font-weight: 600; }
+.day-counter { font-weight: 600; color: var(--brand); }
 .error { color: var(--high); font-weight: 600; }
 
 /* form */

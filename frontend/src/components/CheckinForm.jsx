@@ -2,6 +2,7 @@ import { useState } from "react";
 import { submitCheckin } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
+import { recoveryDay } from "../recoveryDay";
 
 export default function CheckinForm({ patient }) {
   const [pain, setPain] = useState(3);
@@ -48,6 +49,9 @@ export default function CheckinForm({ patient }) {
       <h2>Daily check-in</h2>
       <p className="muted">
         {patient.name} · {patient.procedure}
+        {patient.surgery_date && (
+          <span className="day-counter"> · Day {recoveryDay(patient.surgery_date)} post-op</span>
+        )}
       </p>
       <WatchlistTags procedure={patient.procedure} />
 

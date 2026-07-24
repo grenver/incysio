@@ -3,6 +3,7 @@ import { getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import WatchlistTags from "./WatchlistTags";
 import PainTrendChart from "./PainTrendChart";
+import { recoveryDay } from "../recoveryDay";
 
 function fmtDate(s) {
   return new Date(s).toLocaleDateString(undefined, {
@@ -34,7 +35,12 @@ export default function PatientDetail({ patient, onBack }) {
         <div className="detail-head">
           <div>
             <h2>{patient.name}</h2>
-            <p className="muted">{patient.procedure}</p>
+            <p className="muted">
+              {patient.procedure}
+              {patient.surgery_date && (
+                <span className="day-counter"> · Day {recoveryDay(patient.surgery_date)} post-op</span>
+              )}
+            </p>
           </div>
           {latest && (
             <RiskBadge level={latest.risk_level} score={latest.risk_score} />
