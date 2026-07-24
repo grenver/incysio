@@ -1,35 +1,44 @@
 #!/bin/bash
-# EC2 user-data: bootstraps a fresh Amazon Linux 2023 instance to run the
+# EC2 user-data: bootstraps a fresh Ubuntu 22.04 LTS instance to run the
 # full docker-compose stack (db + backend + frontend).
 #
 # Assumes:
-#   - Instance has an IAM role attached with the bedrock:InvokeModel
-#     permission -- that's the only Bedrock action bedrock.py calls
-#     (synchronous InvokeModel, no streaming), so it's necessary and
-#     currently sufficient. If S3 photo storage or CloudWatch logging are
-#     added later (see docs/TECHNICAL_DOCUMENTATION.md Future Enhancements), the
-#     role will need s3:PutObject/GetObject and/or logs:PutLogEvents too --
-#     revisit this comment then.
+#   - Instance has the HackathonEC2BedrockRole IAM instance role attached,
+#     granting bedrock:InvokeModel on the Claude Haiku 4.5 inference-profile
+#     ARN -- that's the only Bedrock action bedrock.py calls (synchronous
+#     InvokeModel, no streaming), so it's necessary and currently sufficient.
+#     No static AWS keys are needed on the instance; boto3 picks up the role
+#     automatically via the instance metadata service. If S3 photo storage or
+#     CloudWatch logging are added later (see docs/TECHNICAL_DOCUMENTATION.md
+#     Future Enhancements), the role will need s3:PutObject/GetObject and/or
+#     logs:PutLogEvents too -- revisit this comment then.
 #   - REPO_URL below is set correctly, and repo is public or the instance
 #     has git credentials configured another way.
-#   - Security group allows inbound 80 (frontend, matches docker-compose.yml's
-#     "80:80" mapping) and optionally 8000 (backend API, for direct debugging).
+#   - Instance is launched into the existing "Hackathon-Team03-SG" security
+#     group (organizer-provided -- do not create a new one), which allows
+#     inbound 80 (frontend, matches docker-compose.yml's "80:80" mapping)
+#     from the internet and 22 (SSH) restricted to the team's IP. Port 8000
+#     (backend API, direct debugging) is not open in that group by default;
+#     add it there if needed rather than in this script.
 #
 # Customize env vars in /opt/postop/.env after first boot, then:
 #   cd /opt/postop && docker compose up -d --build
 
 # NOTE: this script has been reviewed line-by-line against the repo but not
-# run against a real EC2 box (no AWS access yet). The `dnf install docker`
-# package availability and the docker-compose CLI-plugin release URL are the
-# two steps most likely to only fail on real Amazon Linux 2023 -- worth a
-# dry run on an actual instance before relying on this for the demo.
+# yet run against a real EC2 box. Launching is a manual step done separately
+# once the key pair file is available -- this script only prepares the box
+# once it boots.
 set -euxo pipefail
 
-dnf update -y
-dnf install -y docker git
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+# docker.io from Ubuntu 22.04's default repos is recent enough (Docker
+# Engine 20.10+) to work with the manually-installed Compose v2 CLI plugin
+# below -- no need for Docker's official apt repo just for this.
+apt-get install -y docker.io git
 
 systemctl enable --now docker
-usermod -aG docker ec2-user
+usermod -aG docker ubuntu
 
 # docker compose v2 plugin
 mkdir -p /usr/local/lib/docker/cli-plugins
@@ -44,10 +53,13 @@ git clone "$REPO_URL" "$INSTALL_DIR"
 cd "$INSTALL_DIR"
 
 # .env is NOT committed -- create it here with real values before first run,
-# or edit it on the box after boot. MODEL_PROVIDER=mock is the safe default
-# until AWS credentials/model access are confirmed.
+# or edit it on the box after boot. MODEL_PROVIDER=bedrock is safe on this
+# instance specifically because HackathonEC2BedrockRole supplies InvokeModel
+# access via the instance role -- no AWS keys to mount or configure, unlike
+# local dev/testing (see README's "Running with AWS Bedrock" section, which
+# mounts ~/.aws for that case).
 cat > .env <<'EOF'
-MODEL_PROVIDER=mock
+MODEL_PROVIDER=bedrock
 AWS_REGION=us-east-2
 BEDROCK_MODEL_ID=us.anthropic.claude-haiku-4-5-20251001-v1:0
 EOF

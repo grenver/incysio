@@ -279,23 +279,27 @@ Elastic Beanstalk's multi-container platform for simplicity given the
 timebox — it maps directly onto the compose file we already have, with no
 extra `Dockerrun.aws.json` translation layer.
 
-**Prerequisites**
-- An EC2 IAM instance role/profile with `bedrock:InvokeModel` permission (so
-  the box can call Bedrock without static AWS keys), once that access exists.
-- A security group allowing inbound `80` (frontend) and, optionally, `8000`
-  (backend API, for debugging).
+**Prerequisites (organizer-provided, already exist — do not recreate)**
+- IAM instance role **`HackathonEC2BedrockRole`**, granting
+  `bedrock:InvokeModel` on the Claude Haiku 4.5 inference-profile ARN so the
+  box can call Bedrock without static AWS keys.
+- Security group **`Hackathon-Team03-SG`**, allowing inbound `80` (frontend)
+  from the internet and `22` (SSH) restricted to the team's IP.
+- EC2 key pair, shared with the team separately (not in this repo).
 
 **Steps**
-1. Launch an EC2 instance (Amazon Linux 2023, `t3.medium` or larger — the
-   Postgres + backend + frontend build needs more than `t3.micro` headroom)
-   in `us-east-2`, attaching the IAM instance role above.
+1. Launch an EC2 instance — **Ubuntu 22.04 LTS**, `t3.small` or `t3.medium`
+   (the Postgres + backend + frontend build needs more than `t3.micro`
+   headroom) — in `us-east-2`, attaching the `HackathonEC2BedrockRole`
+   instance role and the `Hackathon-Team03-SG` security group.
 2. Paste [deploy/ec2-user-data.sh](deploy/ec2-user-data.sh) into the
    instance's **User data** field at launch. It installs Docker + the
    Compose plugin, clones this repo to `/opt/postop`, writes a starter `.env`
-   (defaulting to `MODEL_PROVIDER=mock`), and runs `docker compose up -d --build`.
-3. Once AWS/Bedrock access is confirmed, SSH in and edit `/opt/postop/.env`
-   to set `MODEL_PROVIDER=bedrock` (and `AWS_REGION` / `BEDROCK_MODEL_ID` if
-   different from the defaults), then `docker compose up -d --build` again.
+   (`MODEL_PROVIDER=bedrock`, since this instance has its own IAM role — no
+   AWS keys to mount), and runs `docker compose up -d --build`.
+3. If a different provider is needed for the demo (e.g. Bedrock access
+   issues on the day), SSH in and edit `/opt/postop/.env`, then
+   `docker compose up -d --build` again.
 4. Visit the instance's public IP/DNS on port 80 for the frontend.
 
 `TODO`: fill in the actual deployed URL, and confirm login/demo instructions,
