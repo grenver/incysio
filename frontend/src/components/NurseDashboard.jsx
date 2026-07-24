@@ -16,6 +16,20 @@ function fmtWhen(s) {
   });
 }
 
+function fmtAppointment(s) {
+  if (!s) return "—";
+  return new Date(s + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function PriorityBadge({ priority, erRecommended }) {
+  if (priority !== "high") return <span className="muted">—</span>;
+  return (
+    <span className={`priority-badge ${erRecommended ? "priority-badge-er" : ""}`}>
+      {erRecommended ? "ER" : "HIGH"}
+    </span>
+  );
+}
+
 const RISK_LEVELS = ["high", "medium", "low"];
 
 function TrendArrow({ direction }) {
@@ -179,6 +193,8 @@ export default function NurseDashboard() {
               <th>Patient</th>
               <th>Procedure</th>
               <th>Last check-in</th>
+              <th>Next appt</th>
+              <th>Priority</th>
               <th>Alerts</th>
               <th></th>
             </tr>
@@ -200,6 +216,10 @@ export default function NurseDashboard() {
                 </td>
                 <td className="muted">{p.procedure}</td>
                 <td className="muted small">{fmtWhen(p.latest_checkin_at)}</td>
+                <td className="muted small">{fmtAppointment(p.next_appointment)}</td>
+                <td>
+                  <PriorityBadge priority={p.followup_priority} erRecommended={p.er_recommended} />
+                </td>
                 <td>
                   {p.open_alerts > 0 ? (
                     <span className="alert-count">{p.open_alerts}</span>

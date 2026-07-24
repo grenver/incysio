@@ -36,7 +36,7 @@ export default function NurseNotes({ patientId }) {
 
   return (
     <div className="card">
-      <h3>Notes to patient</h3>
+      <h3>Notes</h3>
       <form onSubmit={onSubmit} className="chat-form">
         <input
           type="text"
@@ -50,12 +50,18 @@ export default function NurseNotes({ patientId }) {
       </form>
 
       {notes.length === 0 ? (
-        <p className="muted small note-empty">No notes sent yet.</p>
+        <p className="muted small note-empty">No notes yet.</p>
       ) : (
         <ul className="note-list">
           {notes.map((n) => (
-            <li key={n.id} className="note-item">
-              <p>{n.text}</p>
+            <li
+              key={n.id}
+              className={n.source === "ai_concern" ? "note-item note-item-concern" : "note-item"}
+            >
+              {n.source === "ai_concern" && (
+                <span className="note-concern-badge">⚠ AI-flagged concern from patient chat</span>
+              )}
+              <p className="note-text">{n.text}</p>
               <span className="muted small">{fmtWhen(n.created_at)}</span>
             </li>
           ))}

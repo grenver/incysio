@@ -43,8 +43,14 @@ export async function askQuestion(patientId, question) {
   return r.json();
 }
 
-export async function listNotes(patientId) {
-  const r = await fetch(`/api/patients/${patientId}/notes`);
+export async function listNotes(patientId, visibleToPatient) {
+  const q = typeof visibleToPatient === "boolean" ? `?visible_to_patient=${visibleToPatient}` : "";
+  const r = await fetch(`/api/patients/${patientId}/notes${q}`);
+  return r.json();
+}
+
+export async function getFollowup(patientId) {
+  const r = await fetch(`/api/patients/${patientId}/followup`);
   return r.json();
 }
 

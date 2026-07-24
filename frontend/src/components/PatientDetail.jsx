@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getCheckins, listAlerts, acknowledgeAlert } from "../api";
+import { getCheckins, listAlerts, acknowledgeAlert, getFollowup } from "../api";
 import RiskBadge from "./RiskBadge";
 import RiskGauge from "./RiskGauge";
 import RiskLevelsInfo from "./RiskLevelsInfo";
@@ -18,11 +18,21 @@ function fmtDate(s) {
   });
 }
 
+function fmtAppointment(s) {
+  if (!s) return null;
+  return new Date(s + "T00:00:00").toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export default function PatientDetail({ patient, onBack }) {
   const [checkins, setCheckins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [openAlert, setOpenAlert] = useState(null);
   const [acking, setAcking] = useState(false);
+  const [followup, setFollowup] = useState(null);
 
   function refreshAlerts(latestCheckinId) {
     listAlerts("open").then((alerts) => {
@@ -41,6 +51,7 @@ export default function PatientDetail({ patient, onBack }) {
       const latestCheckin = c[c.length - 1];
       if (latestCheckin) refreshAlerts(latestCheckin.id);
     });
+    getFollowup(patient.id).then(setFollowup);
   }, [patient.id]);
 
   async function onAcknowledge() {
@@ -72,11 +83,28 @@ export default function PatientDetail({ patient, onBack }) {
                 <span className="day-counter"> · Day {recoveryDay(patient.surgery_date)} post-op</span>
               )}
             </p>
+            {patient.next_appointment && (
+              <p className="muted small">
+                Next appointment: <strong>{fmtAppointment(patient.next_appointment)}</strong>
+              </p>
+            )}
           </div>
           {latest && (
             <RiskGauge level={latest.risk_level} score={latest.risk_score} />
           )}
         </div>
+
+        {followup && followup.priority === "high" && (
+          <div className={`priority-banner ${followup.er_recommended ? "priority-banner-er" : ""}`}>
+            <strong>{followup.er_recommended ? "⚠ ER recommended" : "⚠ Follow-up priority: HIGH"}</strong>
+            <ul>
+              {followup.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <WatchlistTags procedure={patient.procedure} />
         <RiskLevelsInfo />
 
