@@ -187,6 +187,45 @@ frontend/
 docker-compose.yml     Postgres for local dev
 ```
 
+## Deployment
+
+The full stack (Postgres + backend + frontend) is Dockerized and runs
+identically locally or on AWS via `docker compose up` — see
+[docker-compose.yml](docker-compose.yml). Switching `MODEL_PROVIDER` between
+`mock` / `ollama` / `bedrock` is an env var change only, no rebuild of app
+logic required.
+
+### Deploy to a fresh EC2 instance
+
+Target: a single EC2 instance in `us-east-2` (Ohio), account
+`hackathon-team03`, running the whole stack via Docker Compose. Chosen over
+Elastic Beanstalk's multi-container platform for simplicity given the
+timebox — it maps directly onto the compose file we already have, with no
+extra `Dockerrun.aws.json` translation layer.
+
+**Prerequisites**
+- An EC2 IAM instance role/profile with `bedrock:InvokeModel` permission (so
+  the box can call Bedrock without static AWS keys), once that access exists.
+- A security group allowing inbound `80` (frontend) and, optionally, `8000`
+  (backend API, for debugging).
+
+**Steps**
+1. Launch an EC2 instance (Amazon Linux 2023, `t3.medium` or larger — the
+   Postgres + backend + frontend build needs more than `t3.micro` headroom)
+   in `us-east-2`, attaching the IAM instance role above.
+2. Paste [deploy/ec2-user-data.sh](deploy/ec2-user-data.sh) into the
+   instance's **User data** field at launch. It installs Docker + the
+   Compose plugin, clones this repo to `/opt/postop`, writes a starter `.env`
+   (defaulting to `MODEL_PROVIDER=mock`), and runs `docker compose up -d --build`.
+3. Once AWS/Bedrock access is confirmed, SSH in and edit `/opt/postop/.env`
+   to set `MODEL_PROVIDER=bedrock` (and `AWS_REGION` / `BEDROCK_MODEL_ID` if
+   different from the defaults), then `docker compose up -d --build` again.
+4. Visit the instance's public IP/DNS on port 80 for the frontend.
+
+`TODO`: fill in the actual deployed URL, and confirm login/demo instructions,
+once this has been run end-to-end against the real AWS account — do not
+publish these ahead of an actual deploy.
+
 ## Safety & data notes
 
 - **No real patient data or photos.** Seed images are generated SVG
