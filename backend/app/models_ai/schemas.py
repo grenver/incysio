@@ -30,7 +30,7 @@ class VisionFindings:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "VisionFindings":
+    def from_dict(cls, d: dict) -> VisionFindings:
         allowed = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
         return cls(**{k: v for k, v in d.items() if k in allowed})
 

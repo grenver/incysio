@@ -26,14 +26,14 @@ def test_low_band_no_findings():
 
 def test_medium_band_from_score_alone():
     # moderate redness (20) + moderate swelling (20) = 40 -> medium, no force rule.
-    level, score, flags = score_risk(_vision(redness="moderate", swelling="moderate"), {})
+    level, score, _flags = score_risk(_vision(redness="moderate", swelling="moderate"), {})
     assert level == "medium"
     assert 30 <= score < 60
 
 
 def test_high_band_from_score_alone():
     # severe redness (35) + severe swelling (35) + moderate pain (8) = 78 -> high.
-    level, score, flags = score_risk(
+    level, score, _flags = score_risk(
         _vision(redness="severe", swelling="severe"), {"pain_level": 5}
     )
     assert level == "high"
@@ -99,7 +99,7 @@ def test_serous_discharge_with_significant_redness_forces_medium():
 
 def test_serous_discharge_with_mild_redness_does_not_force_medium():
     # serous discharge alone (mild redness) shouldn't trip the amber force rule.
-    level, _, flags = score_risk(_vision(discharge="serous", redness="mild"), {})
+    _level, _, flags = score_risk(_vision(discharge="serous", redness="mild"), {})
     assert not any("serous discharge with significant redness" in f for f in flags)
 
 

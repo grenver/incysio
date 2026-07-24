@@ -1,0 +1,5 @@
+[tool.ruff.lint]
+# B008 (function call in default arg) is a false positive for FastAPI's
+# `Depends(...)` dependency-injection pattern used throughout app/main.py --
+# that's how FastAPI is meant to be used, not a bug.
+ignore = ["B008"]

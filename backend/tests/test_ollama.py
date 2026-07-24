@@ -14,8 +14,8 @@ import json
 from unittest.mock import MagicMock, patch
 
 from app.models_ai import ollama
-from app.risk import score_risk
 from app.models_ai.schemas import VisionFindings
+from app.risk import score_risk
 
 
 def _fake_httpx_response(content: str) -> MagicMock:
