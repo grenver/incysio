@@ -224,36 +224,59 @@ at it via `backend/.env` (see `backend/.env.example`).
   `.env`**. Also requires Bedrock model access for Claude Haiku 4.5 to be
   enabled on the `hackathon-team03` account in `us-east-2`.
 
-**AWS deployment (target):** Elastic Beanstalk or a single EC2 instance in
-`us-east-2` (Ohio), account `hackathon-team03`. `TODO`: deployment URL, login
-credentials, and step-by-step deploy instructions once credentials are
-available and the deploy has actually been run — do not fabricate these ahead
-of time.
+**AWS deployment (target):** single EC2 instance in `us-east-2` (Ohio),
+account `hackathon-team03`, running the full Dockerized stack via
+`docker compose`. Bootstrap script and exact steps are documented in
+[README.md § Deployment](../README.md#deployment) and
+[`deploy/ec2-user-data.sh`](../deploy/ec2-user-data.sh) — written and ready to
+run once AWS access lands. `TODO`: deployment URL, login credentials, and
+confirmation this was actually run against the real account — do not
+fabricate these ahead of an actual deploy.
 
 ## 9. Challenges
 
-- **AWS credential availability**: the Bedrock provider (code + unit tests) is
-  complete and passing, but has not been exercised against live AWS — the team
-  is waiting on IAM/SSO access from the hackathon organizers for the
-  `hackathon-team03` account. Everything not requiring live AWS calls
-  (provider code, tests, this documentation) was built ahead of that
-  dependency so integration is a fast follow once credentials land.
-- **Keeping risk decisions out of the LLM's hands**: required deliberately
+- **AWS IAM access blocked on the org-managed hackathon account.** The
+  `hackathon-team03` AWS account is centrally managed by the event
+  organizers, not self-service. `iam:CreateAccessKey` returns an explicit
+  deny for team members, so the usual "just create an access key" path is
+  not available. The Bedrock provider (code + full unit test suite, all
+  mocked at the boto3 client level) was built and verified without live
+  credentials, and the rest of the codebase — deployment scaffolding,
+  Ollama fallback verification, this documentation — was deliberately
+  sequenced to not block on AWS access. Resolution path being worked with
+  organizers: either an IAM Identity Center (SSO) permission set assigned to
+  the team, temporary credentials issued directly, or CloudShell/console
+  access with an attached role that has `bedrock:InvokeModel`. Whichever
+  lands first determines whether the demo runs Bedrock live or falls back to
+  Ollama — see the Ollama fallback verification in `backend/tests/test_ollama.py`
+  and the README's "Running with real local models (Ollama)" section, which
+  exists specifically so this blocker doesn't block the demo itself.
+- **Keeping risk decisions out of the LLM's hands.** Required deliberately
   separating "structured extraction + language generation" (LLM's job) from
   "the actual triage decision" (deterministic rule engine) — see
-  [Section 5](#5-ai-architecture). `TODO`: note here if this tradeoff came up
-  in judge Q&A and how it was received.
-- `TODO`: add other challenges encountered during the dev days (deployment
-  issues, model quality tradeoffs between Ollama and Bedrock, etc.) as they
-  happen.
+  [Section 5](#5-ai-architecture). This adds a small amount of orchestration
+  complexity (the risk level has to be computed *before* the LLM prompt is
+  built, then passed in as a constraint rather than asked for) but was judged
+  worth it for a patient-safety use case. `TODO`: note here if this tradeoff
+  came up in judge Q&A and how it was received.
+- `TODO`: add other challenges encountered during the remaining dev time
+  (live Bedrock behavior once credentials land, actual EC2 deploy issues,
+  model quality differences observed between Ollama and Bedrock, etc.).
 
 ## 10. Future Enhancements
 
-- Move wound-photo storage to **S3** once deployed (currently local
-  `uploads/` directory).
+- Move wound-photo storage to **S3** instead of the current local
+  `uploads/` Docker volume — needed for any multi-instance or ephemeral
+  deployment, and the natural next step once Bedrock access (same AWS
+  account) is confirmed.
 - Real authentication/authorization in place of the mock role toggle,
   including proper patient/nurse account separation and audit logging of who
   acknowledged which alert.
+- **Structured logging / observability**: currently there's no centralized
+  logging of model-call failures (e.g. Bedrock throttling, Ollama connection
+  errors) beyond the inline `[provider unavailable: ...]` text baked into the
+  degraded response. Worth moving to structured logs (and, on AWS, CloudWatch)
+  so degraded-provider events are visible without reading patient-facing text.
 - Expand the vision layer's structured findings (e.g. wound size/area
   estimate over time, not just categorical severity) for a richer trend view.
 - Configurable per-patient or per-procedure risk thresholds, informed by
