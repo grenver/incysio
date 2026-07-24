@@ -72,10 +72,31 @@ In order, if you were building the demo box today (see
    interface (`analyze_wound_photo`, `synthesize_risk`) that
    `models_ai/interface.py` dispatches on.
 
-One real gap worth knowing about if a judge probes deployment: this compose
-stack has been reviewed line-by-line and dry-run tested for the API/DB layer
-(`MODEL_PROVIDER=mock`, see the API dry-run notes from this session), but the
-Docker build itself and the EC2 script have **not** been run against real
-Docker or a real EC2 box — no Docker daemon was available in the dev sandbox.
-If asked "have you deployed this," the honest answer right now is "built and
-statically reviewed, not yet run on AWS."
+Update: the Docker build has since been run and verified locally
+(`docker compose up --build`, all three services healthy). Seeded the
+containerized Postgres (`docker compose exec backend python -m app.seed`),
+confirmed `/api/health`, `/api/patients`, `/`, and a full check-in POST
+(including the resulting photo) all round-trip correctly through nginx on
+port 80 — not just direct backend access on 8000 — and that
+`docker compose down` followed by `docker compose up -d --build` comes back
+up cleanly. The remaining gap is the EC2 script itself: `deploy/ec2-user-data.sh`
+has **not** been run against a real EC2 box. If asked "have you deployed
+this," the honest answer is "Docker Compose stack verified locally end to
+end, not yet run on AWS."
+
+Update 2: Bedrock itself is now confirmed working end to end against live
+AWS — the earlier `AccessDeniedException` on `InvokeModel` (see
+`docs/confluence-draft.md` § Challenges) is resolved after two organizer IAM
+fixes, the second correctly scoping the grant to the cross-region
+inference-profile ARN rather than the foundation-model ARN. Verified with
+`MODEL_PROVIDER=bedrock` against the Docker Compose backend: two separate
+check-in POSTs, each with a distinct test image and distinct symptoms, both
+returned real model output on both layers (no `[bedrock vision unavailable:
+...]` / `[bedrock reasoning unavailable: ...]` fallback markers) — the
+vision layer's `observations` text was specific to each image (e.g. "Image
+is a solid red color with no visible wound details" vs. "Simplified
+illustration of a surgical incision with mild surrounding erythema"), and
+the rationale/patient message/nurse summary read as generated prose, not
+template text. `MODEL_PROVIDER` remains `mock` by default in the committed
+config — switching the demo/production default to `bedrock` is a deliberate
+decision, not something this verification changes on its own.
