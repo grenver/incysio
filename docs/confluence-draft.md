@@ -80,7 +80,7 @@ codebase that knows which model provider is active. Swapping providers
 | Database | PostgreSQL via SQLAlchemy ORM | SQLite fallback for zero-setup local runs |
 | Storage | Local `uploads/` directory | S3 planned once deployed to AWS (not yet wired) |
 | Local models | [Ollama](https://ollama.com) — `qwen2.5vl:7b` (vision), `qwen3:8b` (reasoning) | Free, local-first, avoids cloud billing risk |
-| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; wired, not yet exercised against live AWS (pending organizer IAM/SSO access — see [Section 10](#10-challenges)) |
+| Cloud models | AWS Bedrock — Anthropic Claude Haiku 4.5, via **boto3** | `bedrock-runtime` `InvokeModel` API; exercised against live AWS — auth/SDK calls succeed, `InvokeModel` still blocked on a scoped IAM grant (inference-profile ARN, not foundation-model ARN — see [Section 10](#10-challenges)) |
 | Serving/proxy | **nginx** (frontend container) | Serves the built React app and reverse-proxies `/api` and `/uploads` to the backend container — see `frontend/nginx.conf` |
 | Containerization | **Docker** + Docker Compose | 3 services: `db`, `backend`, `frontend` — see `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` |
 | Testing | pytest | Deterministic risk-engine tests + all three model providers, each with mocked network/SDK calls |
@@ -137,7 +137,7 @@ Full implementation: [`backend/app/risk.py`](../backend/app/risk.py).
 |---|---|---|
 | `mock` | Deterministic stub, zero external dependencies | Default — works today, used for the demo baseline |
 | `ollama` | Local open-weight models (`qwen2.5vl:7b` vision, `qwen3:8b` reasoning) via HTTP | Wired, needs Ollama running locally |
-| `bedrock` | AWS Bedrock-hosted Claude Haiku 4.5, via boto3 | Wired and unit-tested against a mocked client; not yet run against live AWS — blocked on IAM/SSO credentials from organizers |
+| `bedrock` | AWS Bedrock-hosted Claude Haiku 4.5, via boto3 | Wired and unit-tested against a mocked client; run twice against live AWS — credentials/auth work, `InvokeModel` still denied, now scoped to a specific missing inference-profile grant (see §10) |
 
 Every provider implements the same two functions and the same graceful-
 degradation contract: if a model call fails or returns malformed output, it
@@ -159,7 +159,7 @@ Consolidated from throughout this section, for a single reference point:
 | Risk level decided by deterministic code, never the LLM | Patient-safety: a hallucinated risk level is a clinical hazard (§5) |
 | Vision + reasoning behind two swappable functions, one interface | Lets `MODEL_PROVIDER` change (mock/ollama/bedrock) without touching app/DB/frontend code |
 | Start with `mock`, then `ollama`, before `bedrock` | Avoided cloud-billing risk while AWS account/IAM access was unconfirmed |
-| Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments, once AWS access lands |
+| Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments, once the inference-profile IAM grant lands |
 | Every provider degrades to deterministic mock text on failure | Check-in flow — and the demo — never hard-fails on a model-call error |
 | EC2 + Docker Compose over Elastic Beanstalk | Maps directly onto the existing 3-service compose file with no extra `Dockerrun.aws.json` translation layer, given the timebox |
 
@@ -383,7 +383,9 @@ behind a swappable provider interface:
 
 - **Intended production:** AWS Bedrock, **Anthropic Claude Haiku 4.5** — a
   single multimodal model handles both the vision-extraction call and the
-  reasoning call, via `boto3`. Not yet run against live AWS (see §10).
+  reasoning call, via `boto3`. Run twice against live AWS — auth/SDK calls
+  succeed, `InvokeModel` still denied pending a scoped inference-profile IAM
+  grant (see §10).
 - **Local dev / live-demo fallback:** self-hosted **Ollama**, running
   `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) as two separate
   open-weight models.
