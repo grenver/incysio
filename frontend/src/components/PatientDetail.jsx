@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
+import WatchlistTags from "./WatchlistTags";
 
 function fmtDate(s) {
   return new Date(s).toLocaleDateString(undefined, {
@@ -38,6 +39,7 @@ export default function PatientDetail({ patient, onBack }) {
             <RiskBadge level={latest.risk_level} score={latest.risk_score} />
           )}
         </div>
+        <WatchlistTags procedure={patient.procedure} />
 
         {loading && <p className="muted">Loading…</p>}
 

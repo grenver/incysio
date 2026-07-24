@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { submitCheckin } from "../api";
 import RiskBadge from "./RiskBadge";
+import WatchlistTags from "./WatchlistTags";
 
 export default function CheckinForm({ patient }) {
   const [pain, setPain] = useState(3);
@@ -48,6 +49,7 @@ export default function CheckinForm({ patient }) {
       <p className="muted">
         {patient.name} · {patient.procedure}
       </p>
+      <WatchlistTags procedure={patient.procedure} />
 
       <form onSubmit={onSubmit} className="checkin-form">
         <label>

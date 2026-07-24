@@ -142,3 +142,9 @@ body {
 .timeline-tags { display: flex; flex-wrap: wrap; gap: 5px; }
 .tag { font-size: 11px; padding: 2px 7px; background: #fff; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); }
 .tag-warn { color: var(--high); border-color: var(--high); font-weight: 600; }
+
+/* watchlist */
+.watchlist { margin: 10px 0 0; }
+.watchlist-label { display: block; margin-bottom: 6px; }
+.watchlist-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-watch { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
