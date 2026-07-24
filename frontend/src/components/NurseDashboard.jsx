@@ -3,6 +3,7 @@ import { listPatients, getCheckins } from "../api";
 import RiskBadge from "./RiskBadge";
 import PatientDetail from "./PatientDetail";
 import Spinner from "./Spinner";
+import Avatar from "./Avatar";
 
 function fmtWhen(s) {
   if (!s) return "—";
@@ -191,7 +192,10 @@ export default function NurseDashboard() {
                   <RiskBadge level={p.latest_risk_level} score={p.latest_risk_score} />
                   <TrendArrow direction={trends[p.id]} />
                 </td>
-                <td className="strong">{p.name}</td>
+                <td className="strong patient-name-cell">
+                  <Avatar name={p.name} />
+                  {p.name}
+                </td>
                 <td className="muted">{p.procedure}</td>
                 <td className="muted small">{fmtWhen(p.latest_checkin_at)}</td>
                 <td>

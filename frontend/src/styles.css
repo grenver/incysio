@@ -179,6 +179,12 @@ body {
 .row-medium { box-shadow: inset 3px 0 0 var(--medium); }
 .alert-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; background: var(--high); color: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; }
 
+.patient-name-cell { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  display: inline-grid; place-items: center; width: 28px; height: 28px;
+  border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; flex-shrink: 0;
+}
+
 /* detail */
 .detail-head { display: flex; align-items: flex-start; justify-content: space-between; }
 
