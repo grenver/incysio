@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { askQuestion } from "../api";
+import { splitDegradeNotice } from "../aiDegrade";
 
-// Stateless Q&A: no message history persistence, just the latest
-// question/answer pair. Grounded in the patient's own latest check-in on
-// the backend, via the same swappable models_ai provider abstraction used
-// for vision/reasoning.
+// Grounded in the patient's own latest check-in on the backend, via the
+// same swappable models_ai provider abstraction used for vision/reasoning.
+// Keeps the full exchange list (not just the latest pair) so a patient can
+// scroll back through everything they've asked this session.
 export default function AskChatBox({ patientId }) {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState(null);
+  const [exchanges, setExchanges] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -18,7 +19,7 @@ export default function AskChatBox({ patientId }) {
     setError(null);
     try {
       const res = await askQuestion(patientId, question);
-      setAnswer({ question, text: res.answer });
+      setExchanges((prev) => [...prev, { question, text: res.answer }]);
       setQuestion("");
     } catch (err) {
       setError(err.message || "Something went wrong");
@@ -35,10 +36,21 @@ export default function AskChatBox({ patientId }) {
         substitute for contacting your care team.
       </p>
 
-      {answer && (
-        <div className="chat-exchange">
-          <div className="chat-bubble chat-question">{answer.question}</div>
-          <div className="chat-bubble chat-answer">{answer.text}</div>
+      {exchanges.length > 0 && (
+        <div className="chat-thread">
+          {exchanges.map((ex, i) => {
+            const { notice, rest } = splitDegradeNotice(ex.text);
+            return (
+              <div className="chat-exchange" key={i}>
+                <div className="chat-bubble chat-question">{ex.question}</div>
+                <div className="chat-bubble chat-answer">
+                  {notice && <span className="degrade-badge">⚠ {notice}</span>}
+                  <span className="ai-generated-tag">✨ AI-generated</span>
+                  {rest}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

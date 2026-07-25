@@ -1,9 +1,47 @@
 import { useEffect, useState } from "react";
-import { listPatients } from "./api";
+import { listPatients, getHealth } from "./api";
 import CheckinForm from "./components/CheckinForm";
 import NurseDashboard from "./components/NurseDashboard";
 import LoginScreen from "./components/LoginScreen";
 import Spinner from "./components/Spinner";
+
+// Polls /api/health so a silent AI-provider degrade (Bedrock throttling, a
+// rotated credential, a network blip) shows up as a status change here
+// instead of only surfacing as a "[bedrock ... unavailable]" string buried
+// in a rationale sentence.
+function ProviderStatusPill() {
+  const [provider, setProvider] = useState(null);
+  const [ok, setOk] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    function poll() {
+      getHealth()
+        .then((h) => {
+          if (!cancelled) {
+            setProvider(h.model_provider);
+            setOk(true);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setOk(false);
+        });
+    }
+    poll();
+    const id = setInterval(poll, 45000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
+
+  if (!provider) return null;
+  return (
+    <span className={`provider-pill ${ok ? "provider-pill-ok" : "provider-pill-down"}`}>
+      AI: {provider} {ok ? "✅" : "⚠"}
+    </span>
+  );
+}
 
 // Mock auth only: a login screen is cosmetic and routes into the same
 // simple role switch underneath. No real accounts for the MVP.
@@ -20,6 +58,7 @@ export default function App() {
   const [patientId, setPatientId] = useState(null);
   const [patientsLoading, setPatientsLoading] = useState(true);
   const [a11yMode, setA11yMode] = useState(false); // larger text + high contrast, patient view only
+  const [demoControlsOpen, setDemoControlsOpen] = useState(false);
 
   useEffect(() => {
     listPatients()
@@ -62,20 +101,34 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
+          <ProviderStatusPill />
           {accountType === "staff" && (
-            <div className="role-switch">
+            <div className="demo-controls">
               <button
-                className={role === "patient" ? "active" : ""}
-                onClick={() => setRole("patient")}
+                type="button"
+                className="demo-controls-toggle"
+                onClick={() => setDemoControlsOpen((v) => !v)}
+                aria-expanded={demoControlsOpen}
+                title="Demo controls (mock role switch)"
               >
-                Patient
+                🎛 Demo controls
               </button>
-              <button
-                className={role === "nurse" ? "active" : ""}
-                onClick={() => setRole("nurse")}
-              >
-                Nurse
-              </button>
+              {demoControlsOpen && (
+                <div className="role-switch">
+                  <button
+                    className={role === "patient" ? "active" : ""}
+                    onClick={() => setRole("patient")}
+                  >
+                    Patient
+                  </button>
+                  <button
+                    className={role === "nurse" ? "active" : ""}
+                    onClick={() => setRole("nurse")}
+                  >
+                    Nurse
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <button className="link" onClick={logout}>

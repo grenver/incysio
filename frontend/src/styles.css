@@ -343,6 +343,110 @@ body {
   font-weight: 600; font-size: 13px;
 }
 
+/* AI-utilization labeling (B1): distinguishes genuinely LLM-generated text
+   from the deterministic rule-engine's risk decision, so a reader can tell
+   the two apart at a glance. */
+.ai-generated-tag {
+  display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; vertical-align: middle;
+}
+.rule-engine-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc;
+}
+.risk-gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* vision confidence meter (B3) */
+.confidence-meter { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.confidence-track { flex: 1; height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.confidence-fill { height: 100%; background: var(--brand); border-radius: 999px; transition: width 0.5s ease; }
+.timeline-confidence { font-size: 11px; color: var(--muted); }
+
+/* clinician note draft (B2) */
+.clinician-note-block { margin-top: 14px; }
+button.secondary {
+  padding: 8px 14px; background: var(--card); color: var(--brand);
+  border: 1px solid var(--brand); border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer;
+}
+button.secondary:disabled { opacity: 0.6; cursor: default; }
+.clinician-note-draft {
+  margin-top: 12px; padding: 14px; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--border);
+}
+.clinician-note-text {
+  white-space: pre-wrap; font-family: inherit; font-size: 13px; line-height: 1.5; margin: 0;
+}
+
+/* rationale cell tooltip affordance (D4) */
+.rationale-cell { cursor: help; }
+
+/* chat threading (A5) */
+.chat-thread { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }
+
+/* provider status pill (D2) */
+.provider-pill {
+  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted); white-space: nowrap;
+}
+.provider-pill-ok { color: #14532d; border-color: #86efac; background: #f0fdf4; }
+.provider-pill-down { color: #78350f; border-color: var(--medium); background: #fffbeb; }
+
+/* AI-provider degrade notice (D2): the [bedrock/ollama unavailable] prefix
+   the providers prepend on a failed live call, pulled out of the sentence
+   and shown as its own labeled badge instead of plain text. */
+.degrade-badge {
+  display: block; margin-bottom: 6px; padding: 3px 9px; border-radius: 6px;
+  font-size: 11px; font-weight: 700; width: fit-content;
+  background: #fffbeb; color: #92400e; border: 1px solid var(--medium);
+}
+
+/* demo controls (A4): a collapsible affordance instead of a permanently
+   visible header switch, so it reads as an intentional multi-role demo
+   feature rather than exposed dev tooling. */
+.demo-controls { position: relative; }
+.demo-controls-toggle {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.demo-controls-toggle:hover { border-color: var(--brand); color: var(--brand); }
+.demo-controls .role-switch {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 10;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+
+/* styled photo input (A2/A3): native input hidden but present underneath,
+   so all existing onPhoto logic is untouched. */
+.photo-dropzone-label { position: relative; }
+.photo-dropzone { position: relative; }
+.photo-dropzone-input {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.photo-dropzone-visual {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 18px; border: 2px dashed var(--border); border-radius: 10px;
+  color: var(--brand); font-weight: 700; font-size: 14px; background: var(--bg);
+  transition: border-color 0.15s ease;
+}
+.photo-dropzone:hover .photo-dropzone-visual { border-color: var(--brand); }
+
+/* styled range slider (A2), matching the teal accent used everywhere else */
+.checkin-form input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+  border-radius: 999px; background: var(--border); outline: none; margin: 4px 0;
+}
+.checkin-form input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--brand); cursor: pointer;
+  border: 3px solid #fff; box-shadow: 0 0 0 1px var(--brand);
+}
+.checkin-form input[type="range"]::-moz-range-thumb {
+  width: 20px; height: 20px; border-radius: 50%; background: var(--brand);
+  cursor: pointer; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--brand);
+}
+.checkin-form input[type="range"]::-moz-range-track { background: var(--border); border-radius: 999px; height: 6px; }
+
 /* mobile */
 @media (max-width: 600px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 16px; }

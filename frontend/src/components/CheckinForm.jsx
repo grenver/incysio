@@ -71,9 +71,20 @@ export default function CheckinForm({ patient }) {
       <WatchlistTags procedure={patient.procedure} />
 
       <form onSubmit={onSubmit} className="checkin-form">
-        <label>
+        <label className="photo-dropzone-label">
           Photo of your incision
-          <input type="file" accept="image/*" onChange={onPhoto} />
+          <div className="photo-dropzone">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={onPhoto}
+              className="photo-dropzone-input"
+            />
+            <span className="photo-dropzone-visual">
+              {preview ? "📷 Change photo" : "📷 Take or choose a photo"}
+            </span>
+          </div>
         </label>
         {preview && <img className="preview" src={preview} alt="incision preview" />}
 
@@ -137,9 +148,15 @@ export default function CheckinForm({ patient }) {
         <div className={`result result-${result.risk_level}`}>
           <div className="result-head">
             <span>Assessment</span>
+            <span className="rule-engine-tag" title="The low/medium/high decision is made by a deterministic rule engine, not the LLM.">
+              ⚙ Rule-engine decision
+            </span>
           </div>
           <RiskGauge level={result.risk_level} score={result.risk_score} />
-          <p className="patient-message">{result.patient_message}</p>
+          <p className="patient-message">
+            <span className="ai-generated-tag">✨ AI-generated</span>
+            {result.patient_message}
+          </p>
           {result.risk_level !== "low" && (
             <p className="muted small">
               A nurse has been notified and will review your photo.

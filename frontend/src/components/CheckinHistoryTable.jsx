@@ -43,7 +43,9 @@ export default function CheckinHistoryTable({ checkins }) {
                 </td>
                 <td>{SYMPTOM_ICONS.pain} {c.symptoms?.pain_level ?? "—"}/10</td>
                 <td>{c.symptoms?.fever_c ? `${SYMPTOM_ICONS.fever} ${c.symptoms.fever_c}°C` : "—"}</td>
-                <td className="muted small">{snippet(c.rationale)}</td>
+                <td className="muted small rationale-cell" title={c.rationale}>
+                  {snippet(c.rationale)}
+                </td>
               </tr>
             ))}
           </tbody>
