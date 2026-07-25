@@ -4,8 +4,9 @@
 
 Patients recovering from surgery do a **daily check-in**: they upload a photo of
 their incision and fill in a short symptom form (pain, temperature, discharge,
-spreading redness). The system analyzes both with a two-layer AI pipeline,
-produces a **risk assessment** (low / medium / high), and either:
+spreading redness). The system analyzes both with a vision → risk-engine →
+reasoning pipeline, produces a **risk assessment** (low / medium / high), and
+either:
 
 - **Low risk** → sends the patient plain-language reassurance and guidance, or
 - **Elevated risk** → **escalates to a nurse dashboard** with the photo, symptom
@@ -21,10 +22,15 @@ deployment guide, challenges, and future enhancements.
 
 ---
 
-## The two-layer AI architecture
+## The AI architecture: three AI-touched capabilities, one safety philosophy
 
-The intelligence is a genuine **two-layer pipeline** — vision extraction, then
-reasoning/language generation — not one API called twice for the same job:
+The intelligence isn't one API called twice — it's three distinct
+AI-touched capabilities, all built on the same rule: **an LLM extracts or
+writes language; it never makes the safety-critical decision.** That
+decision always lives in explicit, testable code.
+
+**1. The check-in pipeline** — vision extraction, then a deterministic risk
+engine, then reasoning/language generation:
 
 ```
   wound photo ──▶  [ VISION LAYER ]  ──▶  structured findings (JSON)
@@ -39,6 +45,31 @@ reasoning/language generation — not one API called twice for the same job:
                    [ REASONING LAYER ]  ──▶  rationale + patient message +
                    synthesize_risk           nurse summary  (natural language)
 ```
+
+**2. Grounded Q&A** (`ask_question`) — a patient can ask a free-text question
+about their own recovery. The model is grounded via **direct context
+injection** (procedure, latest check-in, and the doctor's actual
+`discharge_instructions` — no vector DB/retrieval needed at this data size)
+and returns a plain-language answer plus a `concern_flag`/`concern_reason`.
+Same rule as risk level: the model only *proposes* a concern, the endpoint
+code decides — deterministically — whether that turns into a nurse-visible
+note.
+
+**3. Deterministic follow-up/ER engine** (`compute_followup_priority`,
+[backend/app/followup.py](backend/app/followup.py)) — decides whether a
+patient's follow-up gets bumped to high priority or an ER banner shows on the
+nurse dashboard. **Not an LLM call at all** — explicit rule-based code
+recomputing the same vision/symptom signals `risk.py` already reads. A
+patient's *question* (capability 2) and a patient's *clinical findings*
+(capability 3) are kept as two structurally separate signals, each
+escalating to a human through its own fixed path, never through each other.
+
+A fourth, lower-stakes call, `draft_clinician_note`, reuses check-in data to
+draft a SOAP-style referral note for a nurse to review — language generation
+only, nothing safety-critical decided, nothing persisted.
+
+Full detail on all four, including the exact follow-up/ER thresholds, is in
+[docs/TECHNICAL_DOCUMENTATION.md §5](docs/TECHNICAL_DOCUMENTATION.md#5-ai-architecture).
 
 ### Key design decision (see the AI Usage Disclosure slide)
 
@@ -57,12 +88,14 @@ This is a stronger clinical-safety story than letting an LLM invent risk levels.
 
 ### Swappable model backend
 
-Every model call lives behind two functions in
+Every model call lives behind four functions in
 [backend/app/models_ai/](backend/app/models_ai/):
 
 ```python
 analyze_wound_photo(image_bytes) -> VisionFindings
 synthesize_risk(vision, symptoms) -> RiskResult
+ask_question(patient_context, question) -> AskResult
+draft_clinician_note(patient_context, checkin) -> ClinicianNoteResult
 ```
 
 Nothing else in the app (DB, API, frontend) knows which provider answered.
@@ -342,7 +375,18 @@ extra `Dockerrun.aws.json` translation layer.
 |---|---|---|
 | GET | `/api/health` | health + active model provider |
 | GET | `/api/patients` | dashboard list, sorted highest-risk first |
+| GET | `/api/patients/{id}` | single patient detail |
 | GET | `/api/patients/{id}/checkins` | full check-in timeline (trend) |
 | POST | `/api/patients/{id}/checkins` | submit a check-in (photo + symptoms) |
+| GET | `/api/patients/{id}/followup` | deterministic follow-up priority + ER recommendation |
+| POST | `/api/patients/{id}/followup/report-check-failure` | patient app reports its own ER-check failed |
+| GET | `/api/followup/check-failures` | recent check-failure events (nurse dashboard indicator) |
+| POST | `/api/patients/{id}/ask` | grounded Q&A; a flagged concern creates a nurse-visible note |
+| POST | `/api/patients/{id}/clinician-note` | AI-drafted SOAP-style referral note (not persisted) |
+| GET | `/api/patients/{id}/notes` | notes for a patient, newest first |
+| POST | `/api/patients/{id}/notes` | nurse authors a note to the patient |
 | GET | `/api/alerts` | escalated alerts |
 | POST | `/api/alerts/{id}/acknowledge` | nurse acknowledges an alert |
+
+Full one-line-per-endpoint reference (including response shapes):
+[docs/TECHNICAL_DOCUMENTATION.md §7](docs/TECHNICAL_DOCUMENTATION.md#7-apis).

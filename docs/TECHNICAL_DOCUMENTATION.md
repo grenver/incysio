@@ -69,10 +69,13 @@ visual for showing deterioration (or recovery) over time.
                      └─────────────────────┘
 ```
 
-Model calls are isolated behind two functions in `backend/app/models_ai/`
-(`analyze_wound_photo`, `synthesize_risk`) — this is the **only** place in the
+Model calls are isolated behind four functions in `backend/app/models_ai/`
+(`analyze_wound_photo`, `synthesize_risk`, `ask_question`,
+`draft_clinician_note` — see §5) — this is the **only** place in the
 codebase that knows which model provider is active. Swapping providers
 (`MODEL_PROVIDER=mock|ollama|bedrock`) never touches the API, DB, or frontend.
+The deterministic follow-up/ER engine (`compute_followup_priority`, §5) is a
+separate module and never calls a model at all.
 
 ## 4. Technology Stack
 
@@ -91,7 +94,7 @@ codebase that knows which model provider is active. Swapping providers
 
 ## 5. AI Architecture
 
-### The two-model pipeline
+### The check-in pipeline (vision → risk engine → reasoning)
 
 This is a genuine multi-model architecture — not one API called twice:
 
@@ -106,6 +109,59 @@ This is a genuine multi-model architecture — not one API called twice:
   the symptom form, and the *already-decided* risk level, and writes the
   clinician-facing rationale plus the patient- and nurse-facing messages. It
   cannot change the risk level — that key is never read from its output.
+
+### Two more AI-touched capabilities, same safety philosophy extended
+
+The check-in pipeline above isn't the only place a model is called — two more
+capabilities call an LLM, and both were built by extending the exact same
+"never let the LLM decide the safety-critical output" pattern established for
+the risk engine, not as separately-designed bolt-ons:
+
+- **Grounded Q&A layer** (`ask_question`, `backend/app/models_ai/*.py`) — a
+  patient can ask a free-text question about their own recovery. The model is
+  grounded via **direct context injection**: the patient's procedure, day
+  post-op, latest check-in data, and their `discharge_instructions` (the
+  doctor's actual written post-op guidance) are dumped straight into the
+  prompt — no vector DB / embeddings / retrieval step, since per-patient
+  context is a few hundred words at most (see the "Scalability
+  considerations" note in this doc for when that calculus would change). The
+  model returns a structured `AskResult`: a plain-language `answer`, plus a
+  `concern_flag` / `concern_reason` — the model's own read of whether the
+  *question itself* signals something a nurse should see. Same rule as
+  `risk_level`: the LLM only ever supplies the flag, it never acts on it.
+  `main.py`'s `/ask` endpoint is what deterministically turns
+  `concern_flag=true` into an `ai_concern` note visible to the nurse — a fixed
+  piece of code, not a model decision, exactly mirroring how `risk.py`
+  structurally discards any risk level the reasoning layer's own JSON output
+  might contain.
+- **Deterministic follow-up/ER engine** (`compute_followup_priority`,
+  `backend/app/followup.py`) — decides whether a patient's follow-up should be
+  bumped to `high` priority and whether the nurse dashboard should show an
+  ER-recommended banner. This is explicit rule-based code, **not an LLM call
+  at all** — it recomputes a handful of signals (fever, purulent discharge,
+  dehiscence, spreading redness) directly from the same `vision_output` /
+  `symptoms` primitives `risk.py` already reads, across the current and prior
+  check-in. `ask_question`'s `concern_flag` is never read by this module and
+  never influences `priority` or `er_recommended` — a patient's *question*
+  and a patient's *clinical findings* are kept as two structurally separate
+  signals, each escalating through its own fixed path to a human, never
+  through each other. See [Section 5.1](#51-risk-escalation-thresholds) for
+  `er_recommended`'s exact thresholds.
+
+A fourth, lower-stakes model call, `draft_clinician_note`
+(`backend/app/models_ai/*.py`, `/api/patients/{id}/clinician-note`), reuses
+the same check-in data to draft a short SOAP-style referral note for a nurse
+to review before handing to the attending doctor. It's language generation
+only — nothing safety-critical is decided here, and nothing is persisted;
+it's drafted on demand and returned directly.
+
+Together, these mean every safety-relevant decision in the app — risk level,
+follow-up priority, ER recommendation, and "does a nurse need to see this
+patient question" — is made by explicit, testable, auditable code. The LLM's
+role everywhere is strictly extraction (vision findings) or language
+(rationale, patient messages, Q&A answers, the clinician-note draft) or a
+*proposal* that a fixed rule then decides whether to act on
+(`concern_flag`) — never the decision itself.
 
 ### Why the risk decision is not left to the LLM
 
@@ -142,7 +198,7 @@ Full implementation: [`backend/app/risk.py`](../backend/app/risk.py).
 | `ollama` | Local open-weight models (`qwen2.5vl:7b` vision, `qwen3:8b` reasoning) via HTTP | Wired, needs Ollama running locally |
 | `bedrock` | AWS Bedrock-hosted Claude Haiku 4.5, via boto3 | Wired, unit-tested against a mocked client, and confirmed working end to end against live AWS after resolving an inference-profile IAM scoping issue (see §10) |
 
-Every provider implements the same two functions and the same graceful-
+Every provider implements the same four functions and the same graceful-
 degradation contract: if a model call fails or returns malformed output, it
 falls back to the deterministic `mock` provider's text rather than breaking
 the check-in flow, while the risk *decision* stays identical because it never
@@ -160,7 +216,8 @@ Consolidated from throughout this section, for a single reference point:
 | Decision | Rationale |
 |---|---|
 | Risk level decided by deterministic code, never the LLM | Patient-safety: a hallucinated risk level is a clinical hazard (§5) |
-| Vision + reasoning behind two swappable functions, one interface | Lets `MODEL_PROVIDER` change (mock/ollama/bedrock) without touching app/DB/frontend code |
+| Vision, reasoning, Q&A, and clinician-note behind four swappable functions, one interface | Lets `MODEL_PROVIDER` change (mock/ollama/bedrock) without touching app/DB/frontend code |
+| Follow-up/ER priority decided by a separate deterministic engine, no LLM call at all | Same patient-safety philosophy as the risk engine, applied to escalation timing rather than the check-in risk level (§5) |
 | Start with `mock`, then `ollama`, before `bedrock` | Avoided cloud-billing risk while AWS account/IAM access was unconfirmed |
 | Claude Haiku 4.5 (single multimodal model) for both layers in production | One model call type to operate/monitor instead of two separate model deployments — confirmed working end to end against live AWS |
 | Every provider degrades to deterministic mock text on failure | Check-in flow — and the demo — never hard-fails on a model-call error |
@@ -177,6 +234,8 @@ SQLAlchemy ORM models, defined in [`backend/app/models.py`](../backend/app/model
 | name | string | |
 | procedure | string | e.g. "Cesarean section" |
 | surgery_date | datetime | |
+| discharge_instructions | text | doctor's plain-text post-op guidance; shown to the patient and used as direct grounding context for `ask_question()` (§5) |
+| next_appointment | date, nullable | drives the follow-up-priority display and "next appointment" banner |
 | created_at | datetime | |
 
 **`checkins`** — one row per daily check-in
@@ -203,9 +262,41 @@ SQLAlchemy ORM models, defined in [`backend/app/models.py`](../backend/app/model
 | risk_level | string | |
 | status | string | `open` \| `acknowledged` |
 | created_at | datetime | |
+| acknowledged_at | datetime, nullable | set when a nurse acknowledges — gives the review workflow an audit trail ("reviewed within X minutes"), not just a boolean status |
+
+**`notes`** — one table, two kinds of row distinguished by `source`
+| Column | Type | Notes |
+|---|---|---|
+| id | PK | |
+| patient_id | FK → patients | |
+| text | text | |
+| source | string | `nurse` (default) \| `ai_concern` |
+| visible_to_patient | boolean | |
+| created_at | datetime | |
+
+- **`source="nurse"`** (default, `visible_to_patient=True`): a nurse-authored
+  message *to* the patient, shown on the patient's check-in view as "a
+  message from your care team."
+- **`source="ai_concern"`** (always `visible_to_patient=False`): created
+  deterministically by `main.py`'s `/ask` endpoint — never by the LLM
+  directly — when `ask_question()`'s `concern_flag` comes back true. Forwards
+  the patient's question plus the model's stated `concern_reason` to the
+  nurse; the mirror-image, one-way counterpart of the `nurse` kind.
+
+There is **no separate clinician-note table** — the AI-drafted SOAP-style
+note (`draft_clinician_note`, §5) is generated on demand by
+`POST /api/patients/{id}/clinician-note` and returned directly to the nurse
+to review/edit; nothing is persisted server-side.
+
+**Client-side check-failure telemetry** (not a DB table): failures of the
+patient app's ER-recommendation check are recorded **in-memory**, per-worker,
+via `backend/app/client_events.py` — deliberately not a DB table, since this
+is operational telemetry for a demo-scale deployment rather than clinical
+data; a real deployment would ship these to CloudWatch/Sentry instead. See
+[Section 7](#7-apis) for the reporting/listing endpoints.
 
 Relationships: a `Patient` has many `Checkin`s (ordered by `created_at`, drives
-the photo-timeline view); a `Checkin` has at most one `Alert`.
+the photo-timeline view) and many `Note`s; a `Checkin` has at most one `Alert`.
 
 ## 7. APIs
 
@@ -219,8 +310,15 @@ docs available at `/docs` when the backend is running.
 | GET | `/api/patients/{id}` | Single patient detail |
 | GET | `/api/patients/{id}/checkins` | Full check-in timeline for a patient (oldest first, drives the trend view) |
 | POST | `/api/patients/{id}/checkins` | Patient submits a check-in (multipart: photo + JSON symptom form) → runs the full vision → risk → reasoning pipeline |
+| GET | `/api/patients/{id}/followup` | Computed (not stored) follow-up priority + `er_recommended` + reasons, from the deterministic engine in §5 |
+| POST | `/api/patients/{id}/followup/report-check-failure` | Patient app reports that its own ER-recommendation check failed after retrying — recorded in-memory (§6) so a nurse knows the check didn't run |
+| GET | `/api/followup/check-failures` | Recent check-failure events, for the nurse dashboard indicator |
+| POST | `/api/patients/{id}/ask` | Patient asks a free-text recovery question → grounded Q&A layer (§5); a true `concern_flag` deterministically creates an `ai_concern` note |
+| POST | `/api/patients/{id}/clinician-note` | Drafts an AI-generated SOAP-style referral note from the patient's latest check-in (§5); not persisted |
+| GET | `/api/patients/{id}/notes` | Notes for a patient, newest first; optional `?visible_to_patient=` filter |
+| POST | `/api/patients/{id}/notes` | Nurse authors a note to the patient |
 | GET | `/api/alerts` | List alerts, optional `?status=` filter |
-| POST | `/api/alerts/{id}/acknowledge` | Nurse marks an alert as acknowledged |
+| POST | `/api/alerts/{id}/acknowledge` | Nurse marks an alert as acknowledged (also stamps `acknowledged_at`) |
 
 Auth: mock only (no real login system) — a role toggle (Patient/Nurse) in the
 frontend, per MVP scope for the hackathon timebox.
@@ -414,8 +512,10 @@ architecture writeup. Two separate categories of AI use:
 
 ### Runtime AI (what the deployed app itself calls)
 
-A two-layer pipeline (vision extraction, then reasoning/language generation)
-behind a swappable provider interface:
+Three AI-touched capabilities (check-in vision extraction + reasoning, grounded
+Q&A, and an AI-drafted clinician note — see §5), each behind the same
+swappable provider interface, plus a fully separate deterministic follow-up/ER
+engine that never calls a model at all:
 
 - **Production — deployed and live:** AWS Bedrock, **Anthropic Claude Haiku
   4.5** — a single multimodal model handles both the vision-extraction call
