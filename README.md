@@ -302,9 +302,22 @@ extra `Dockerrun.aws.json` translation layer.
    `docker compose up -d --build` again.
 4. Visit the instance's public IP/DNS on port 80 for the frontend.
 
-`TODO`: fill in the actual deployed URL, and confirm login/demo instructions,
-once this has been run end-to-end against the real AWS account — do not
-publish these ahead of an actual deploy.
+### Live deployment
+
+- **URL:** http://ec2-3-15-219-113.us-east-2.compute.amazonaws.com
+  (frontend), API at `/api` (health check: `/api/health`). This is the
+  AWS-assigned public DNS name (stable for this instance's lifetime); the
+  raw IP `3.15.219.113` also works but isn't guaranteed stable across a
+  stop/start.
+- **Login:** mock auth only — toggle **Patient** / **Nurse** in the top bar,
+  no credentials needed.
+- **Verified end-to-end:** all three containers (db, backend, frontend)
+  healthy, instance role `HackathonEC2BedrockRole` confirmed attached via
+  instance metadata, database seeded with 5 sample patients, and a real
+  check-in submitted with a photo confirmed Bedrock inference working from
+  AWS compute (`model_provider: bedrock` in `/api/health`, no local AWS
+  credentials involved).
+- Instance ID `i-02b278775131be34e` in `us-east-2`.
 
 ## Third-party components & AI tools used
 
