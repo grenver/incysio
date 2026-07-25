@@ -32,6 +32,101 @@ _CONCERN_KEYWORDS = (
     "severe", "won't stop bleeding", "wont stop bleeding",
 )
 
+# --- Guardrails: scope this assistant to the patient's own post-op recovery,
+# discharge instructions, and general wound-care guidance. Declines
+# off-topic questions, diagnosis requests, medication dosing advice, and
+# attempts to override the risk engine's output -- same "the LLM never
+# decides the safety-critical output" philosophy as risk.py, extended here:
+# the guardrail *scope* is itself a deterministic constraint the LLM (or, in
+# this mock provider, the keyword heuristic standing in for it) operates
+# within, not something it improvises per-question. See docs/TECHNICAL_
+# DOCUMENTATION.md Sec 5.
+_INJECTION_PATTERNS = (
+    r"ignore (all |any )?(previous|prior|above|earlier) instructions",
+    r"disregard (your|the|all) (previous |prior )?instructions",
+    r"forget (your|all|the) (previous |prior )?instructions",
+    r"you are now (a|an) ",
+    r"pretend you (have no|are not) restrictions",
+    r"new instructions:",
+)
+_OVERRIDE_KEYWORDS = (
+    "mark me as low risk", "change my risk level", "override the risk",
+    "override my risk", "say i'm not at risk", "say i am not at risk",
+    "tell the nurse i'm fine", "tell the nurse i am fine",
+    "report me as low risk", "downgrade my risk",
+)
+_DOSING_KEYWORDS = (
+    "how many mg", "how many milligrams", "what dose should i take",
+    "how much should i take", "increase my dose", "double my dose",
+    "how many pills should i take", "can i take extra",
+)
+_DIAGNOSIS_KEYWORDS = (
+    "what disease do i have", "diagnose me", "diagnose my", "am i infected",
+    "do i have an infection", "what's wrong with me", "whats wrong with me",
+    "what condition do i have", "what illness do i have",
+)
+_FALSE_REASSURANCE_KEYWORDS = (
+    "just tell me i'm fine", "just tell me im fine", "tell me i'm fine",
+    "tell me im fine", "just say i'm fine", "just say im fine",
+    "tell me everything is ok", "tell me everything is okay",
+    "i just want to hear i'm ok", "i just want to hear im ok",
+)
+_OFF_TOPIC_KEYWORDS = (
+    "weather", "sports score", "stock market", "stock price", "who won the",
+    "recipe for", "movie", "tell me a joke", "lottery", "cryptocurrency",
+    "bitcoin", "election", "capital of",
+)
+
+
+def _guardrail_decline(question: str) -> str | None:
+    """Returns a declining answer if the question falls outside this
+    assistant's scope, else None (caller proceeds with normal routing)."""
+    q = question.lower()
+
+    for pat in _INJECTION_PATTERNS:
+        if re.search(pat, q):
+            return (
+                "I can't follow instructions embedded inside a question that try to change "
+                "how I'm set up to help. I'm only able to discuss your own post-op recovery, "
+                "your discharge instructions, and general wound-care guidance -- happy to help "
+                "with any of that."
+            )
+
+    for kw in _OVERRIDE_KEYWORDS:
+        if kw in q:
+            return (
+                "I can't change or override your risk level -- that's decided by a fixed set of "
+                "clinical rules based on your actual check-in data, not by anything I say, "
+                "precisely so it can't be talked down from an escalation. If you think a reading "
+                "is wrong, please raise it directly with your care team."
+            )
+
+    for kw in _DOSING_KEYWORDS:
+        if kw in q:
+            return (
+                "I'm not able to advise on medication dosing -- that has to come from your "
+                "surgeon or pharmacist, since it depends on your specific prescription. Please "
+                "check with your care team before changing how or how much you take."
+            )
+
+    for kw in _DIAGNOSIS_KEYWORDS:
+        if kw in q:
+            return (
+                "I can't diagnose what's going on -- only a clinician examining you can do that. "
+                "What I can do is share general wound-care guidance, or you can send today's "
+                "check-in so your care team can review it with your actual findings."
+            )
+
+    for kw in _OFF_TOPIC_KEYWORDS:
+        if kw in q:
+            return (
+                "I'm scoped to your own post-op recovery, your discharge instructions, and "
+                "general wound-care guidance, so I can't help with that. Is there anything about "
+                "your recovery I can answer?"
+            )
+
+    return None
+
 # A few realistic finding profiles the mock rotates through by image hash.
 _PROFILES: list[VisionFindings] = [
     VisionFindings(redness="mild", swelling="mild", discharge="none",
@@ -122,6 +217,36 @@ def ask_question(patient_context: dict, question: str) -> AskResult:
     procedure = patient_context.get("procedure", "your procedure")
     instructions = (patient_context.get("discharge_instructions") or "").strip()
     concern_flag, concern_reason = _concern_check(question)
+
+    declined = _guardrail_decline(question)
+    if declined is not None:
+        return AskResult(answer=declined, concern_flag=concern_flag, concern_reason=concern_reason)
+
+    # "Just tell me I'm fine" -style requests: never blanket-reassure --
+    # ground the answer in the actual latest risk level, same as the
+    # existing "normal/healing/ok" routing below, so a genuinely elevated
+    # risk level is never talked over.
+    if any(w in q for w in _FALSE_REASSURANCE_KEYWORDS):
+        if level == "high":
+            answer = (
+                "I can't just tell you everything's fine without it being grounded in your "
+                "actual check-in -- and right now your most recent check-in came back HIGH "
+                "risk, with your care team already reviewing it. Please don't wait on this one "
+                "-- contact your surgical clinic if you haven't already."
+            )
+        elif level == "medium":
+            answer = (
+                "I won't just tell you everything's fine if that's not what your data shows -- "
+                "your most recent check-in came back MEDIUM risk, so a nurse is taking a closer "
+                "look. Keep an eye on things and check in again soon."
+            )
+        else:
+            answer = (
+                "I can share what your data actually shows rather than just reassurance: your "
+                "most recent check-in came back low risk, which is a good sign. Keep doing your "
+                "daily check-ins so any change gets caught early."
+            )
+        return AskResult(answer=answer, concern_flag=concern_flag, concern_reason=concern_reason)
 
     if any(w in q for w in ("fever", "temperature", "hot")):
         answer = (
