@@ -128,12 +128,15 @@ def score_risk(vision: VisionFindings, symptoms: dict) -> tuple[RiskLevel, int, 
     # --- Apply hard forces ---
     if force_high:
         level = "high"
+        score = max(score, 60)
     elif force_medium and level == "low":
         level = "medium"
+        score = max(score, 30)
 
     # --- Low-confidence guard ---
     if vision.confidence < 0.45 and level == "low":
         level = "medium"
+        score = max(score, 30)
         flags.append(f"low vision confidence ({vision.confidence:.2f}) -> nurse review")
 
     return level, score, flags

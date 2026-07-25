@@ -15,6 +15,16 @@ def _vision(**kwargs) -> VisionFindings:
     return VisionFindings(confidence=0.9, **kwargs)
 
 
+def _assert_score_level_agree(level, score):
+    """Score and level must always agree on band (regression for the force-rule
+    mismatch bug where force_high/force_medium overrode level without flooring
+    score, producing e.g. score=35, level='high')."""
+    if level == "high":
+        assert score >= 60, f"level=high but score={score} < 60"
+    elif level == "medium":
+        assert score >= 30, f"level=medium but score={score} < 30"
+
+
 # --- Score bands (no force rules triggered) ---------------------------------
 
 def test_low_band_no_findings():
