@@ -8,7 +8,11 @@ correct, not aspirational.
 **Setup before judges arrive:** run the app (mock provider is fine and is
 the guaranteed-working path — see README), then
 `python -m app.seed` for a clean, known-good dataset. Have the nurse
-dashboard open in one tab, ready to load the patient list.
+dashboard open in one tab, ready to load the patient list. Do a hard
+reload of any open browser tab right after reseeding — `api.js` now throws
+on any non-OK response instead of silently rendering an error body as data,
+but a stale patient ID from before the reseed will still 404 until the tab
+reloads and picks up the new ID.
 
 ---
 
@@ -29,25 +33,59 @@ automatically.
 
 ## 3. Walkthrough — map each seeded scenario to what it proves
 
-### Scenario A: Priya Patel — the deterioration arc (Key features + AI capabilities)
+### Scenario A: Priya Patel — the full loop, deterioration then recovery (Key features + AI capabilities + Innovation)
 
-Open her patient detail / timeline view. Three check-ins, oldest to newest:
+Open her patient detail / timeline view. Four check-ins, oldest to newest:
 
 | Day | Risk | What changed |
 |---|---|---|
 | 1 | **LOW** (score 24) | mild redness, no discharge |
 | 2 | **HIGH** (score 100) | redness now spreading, serous discharge, pain up to 6, fever 37.9 |
 | 3 | **HIGH** (score 100) | purulent discharge, fever 38.6 — clearly infected |
+| 4 | **back down** | erythema/drainage improving, fever back to 37.2, pain down to 4 |
 
-**Say:** "This is the same patient over three days. The system caught the
-turn on day 2 — spreading redness plus discharge is enough to escalate on
-its own — before day 3's purulent discharge made it obvious to anyone
-looking." This is the strongest visual in the whole demo: point at the
-photo timeline (redness halo visibly growing) while saying it.
+Between day 3 and day 4, open her **Notes** panel and point out the
+nurse note timestamped a few hours after the day-3 alert — she called the
+patient, started antibiotics, and asked for a check-in the next day to
+confirm.
 
-**Demonstrates:** Key features (photo timeline, trend detection), AI
-capabilities (vision layer reading redness/discharge/spreading from the
-photo across multiple days).
+**Say:** "This is the same patient over four days, and it's the one scenario
+that shows the full loop on screen: photo flags a problem, a nurse gets
+notified, the nurse actually calls the patient, and the next check-in
+confirms it's working. The architecture doesn't just escalate — it closes
+the loop." Point at the photo timeline (redness halo growing, then
+shrinking) while saying it — this is also where the annotated-diagram
+callouts (redness/discharge/dehiscence labels drawn straight from
+`vision_output`) are easiest to see change day to day.
+
+**Demonstrates:** Key features (photo timeline, trend detection, nurse
+notes), AI capabilities (vision layer reading redness/discharge/spreading
+across multiple days), Innovation (the loop is architecturally *and*
+visually closed, not just escalation-only).
+
+### Scenario A2: Maria Chen — the healing-well control (don't skip this one)
+
+Open her timeline as-is (don't force-escalate her — that's Scenario B,
+below, and needs a *different* currently-low-risk patient if you want both
+beats). Three real seeded check-ins, all **LOW**, redness/pain declining
+day over day. **Say:** "Not every case escalates — most check-ins are
+routine, and this is what a boring, healthy recovery looks like end to end.
+That's the point: the system filters for you, it doesn't cry wolf." This is
+the only evidence in the demo that the system isn't just alert-happy.
+
+### Scenario A3: Aisha Khan — the model knows when it doesn't know (Innovation — strongest Q&A beat)
+
+Open her single check-in. Vision confidence is deliberately low
+(**0.38** — visible now as the confidence meter/percentage next to the
+photo, see AI Usage labeling below). Despite mild findings, the low-confidence
+guard bumps her to **MEDIUM** specifically so a nurse eyeballs an unreliable
+read instead of the patient being auto-reassured on a bad photo.
+
+**Say:** "The vision model doesn't just answer — it tells you when it isn't
+sure, and the system is built to defer to a human rather than guess. That's
+a deliberate AI-safety behavior, not a side effect." This is arguably the
+single best Innovation talking point in the demo and costs nothing to show
+— it's already seeded.
 
 ### Scenario B: live check-in, force-escalation with no photo (AI capabilities + Business value)
 
@@ -86,6 +124,23 @@ read. There's a test that proves this
 the single best answer to give in Q&A — see
 `docs/architecture-walkthrough.md` for the full version if you need to go
 deeper.
+
+### AI Usage labeling — point this out explicitly once
+
+On any patient detail view: the risk badge/gauge carries a **"⚙ Rule-engine
+decision"** tag, and every LLM-authored field (rationale, patient message,
+nurse summary, chat answers) carries a **"✨ AI-generated"** tag. **Say:**
+"You don't have to take our word for the architecture split — it's labeled
+in the UI." While there, click **"📝 Draft clinician note (AI)"** on the
+latest assessment to show the AI-drafted SOAP-style referral note (reuses
+the same check-in data, a nurse reviews before it's ever sent anywhere) —
+a fourth AI call and a second Medical Documentation touchpoint, both listed
+explicitly in the hackathon theme.
+
+The header also carries an **"AI: bedrock ✅"** status pill (polls
+`/api/health` every 45s) — if the model provider ever silently degrades
+mid-demo, this is the first place it shows, before a judge notices odd
+phrasing in a rationale sentence.
 
 ## 4. Business value (15 sec close)
 

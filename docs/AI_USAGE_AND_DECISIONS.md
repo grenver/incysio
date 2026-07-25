@@ -29,6 +29,19 @@ instructed not to. There's a test for exactly this in
 **Genuine multi-layer architecture** — vision call + reasoning call + rule
 engine, behind a two-function interface, provider-swappable via one env var.
 
+4. **Clinician-note layer** (`draft_clinician_note`) — a fourth, optional AI
+   call: drafts a short SOAP-style referral note from the same check-in data
+   already captured (vision findings, symptoms, risk level/rationale), for a
+   nurse to review/edit before handing to the attending doctor. Net-new AI
+   Utilization surface reusing existing data, not a new subsystem — hits
+   Medical Documentation, one of the domains the hackathon theme names
+   explicitly.
+
+**UI labeling:** every LLM-authored field (`rationale`, `patient_message`,
+`nurse_summary`, chat answers, the clinician note) is tagged **"✨
+AI-generated"** in the frontend, and the risk badge/gauge is tagged **"⚙
+Rule-engine decision"** — so a judge can tell which is which without asking.
+
 ## Providers
 
 | Provider | Models | Role | Status |
@@ -65,7 +78,31 @@ DNS name is stable for the instance's lifetime but not across a stop/start.
 - Diagnosed the Bedrock IAM failure down to the inference-profile-vs-
   foundation-model resource distinction (see below).
 
-_(Capture 2–3 representative prompts/workflows here for the slide.)_
+**Representative Claude Code prompts/workflows from the actual build:**
+
+1. **The IAM ARN diagnosis.** Prompt (paraphrased): "Bedrock InvokeModel is
+   still AccessDenied after the second IAM grant — here's the exact error
+   and the policy JSON, what resource type are we actually missing?" Claude
+   Code traced the error to the fact that Claude Haiku 4.5 in `us-east-2` is
+   only invokable through a cross-region *inference-profile* ARN
+   (`inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`), a
+   distinct IAM resource type from the foundation-model ARN the second grant
+   had scoped to. This became the third and correct IAM request sent back to
+   organizers — see the Challenges section for the full story.
+2. **The media-type bug fix.** Prompt: "Bedrock vision calls degrade to mock
+   for PNG uploads but work for JPEG — investigate." Claude Code found
+   `bedrock.py` was hardcoding `media_type: "image/jpeg"` regardless of the
+   actual upload format, and fixed it with magic-byte sniffing
+   (`_detect_media_type` in `backend/app/models_ai/bedrock.py`) rather than
+   trusting the file extension or a hardcoded assumption.
+3. **The provider-abstraction design.** Prompt: "We don't have confirmed AWS
+   access yet but need to build against Bedrock eventually — design this so
+   we can start on a deterministic mock today and swap in Ollama, then
+   Bedrock, without touching app logic." This produced the two-function
+   `models_ai` interface (`analyze_wound_photo`, `synthesize_risk`) with
+   provider dispatch on `MODEL_PROVIDER`, built and unit-tested against
+   mocked clients before real credentials existed — so Bedrock support was
+   already correct the moment IAM access landed.
 
 ## Key decisions log
 
