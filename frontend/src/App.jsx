@@ -4,6 +4,7 @@ import CheckinForm from "./components/CheckinForm";
 import NurseDashboard from "./components/NurseDashboard";
 import LoginScreen from "./components/LoginScreen";
 import Spinner from "./components/Spinner";
+import NotificationBell from "./components/NotificationBell";
 
 // Polls /api/health so a silent AI-provider degrade (Bedrock throttling, a
 // rotated credential, a network blip) shows up as a status change here
@@ -102,6 +103,10 @@ export default function App() {
         </div>
         <div className="topbar-right">
           <ProviderStatusPill />
+          {role === "patient" && activePatient && (
+            <NotificationBell mode="patient" patientId={activePatient.id} />
+          )}
+          {role === "nurse" && <NotificationBell mode="nurse" />}
           {accountType === "staff" && (
             <div className="demo-controls">
               <button
