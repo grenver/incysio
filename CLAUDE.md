@@ -1,4 +1,4 @@
-# Project: Post-Op Recovery Assistant with Wound Photo Monitoring
+# Project: Incysio — Post-Op Recovery Assistant with Wound Photo Monitoring
 
 ## Event context — Interon GenAI Hackathon 2026
 

@@ -1,4 +1,4 @@
-# Post-Op Recovery Assistant — Wound Photo Monitoring
+# Incysio — Post-Op Recovery Assistant with Wound Photo Monitoring
 
 **Interon GenAI Hackathon 2026 · Team-03 · Theme: AI for Healthcare Innovation**
 

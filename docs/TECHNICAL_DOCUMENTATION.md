@@ -1,4 +1,4 @@
-# Post-Op Recovery Assistant — Technical Documentation
+# Incysio — Technical Documentation
 
 **Interon GenAI Hackathon 2026 · Team-03 · Theme: AI for Healthcare Innovation**
 
