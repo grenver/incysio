@@ -321,6 +321,22 @@ body {
 .er-banner p { margin: 6px 0; line-height: 1.5; }
 .er-banner-disclaimer { font-size: 12px; font-style: italic; opacity: 0.85; margin-top: 10px !important; }
 
+/* Status-unverified fallback: deliberately amber, not red. We are not
+   claiming an emergency -- we're saying we couldn't check, and naming the
+   symptoms that warrant a call regardless. */
+.er-banner-unverified {
+  background: #fffbeb; border-color: var(--medium); color: #78350f;
+}
+
+/* Nurse-side counterpart: a patient's ER check never ran. */
+.check-failure-banner {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 16px; border-radius: 10px; margin-bottom: 16px;
+  background: #fffbeb; border: 1px solid var(--medium); color: #78350f;
+  font-size: 14px; line-height: 1.5;
+}
+.check-failure-icon { font-size: 18px; line-height: 1.2; }
+
 .reviewed-banner {
   margin-bottom: 12px; padding: 10px 14px; border-radius: 8px;
   background: #f0fdf4; border: 1px solid #86efac; color: #14532d;

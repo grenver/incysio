@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { listPatients, getCheckins } from "../api";
+import { listPatients, getCheckins, listFollowupCheckFailures } from "../api";
 import RiskBadge from "./RiskBadge";
 import PatientDetail from "./PatientDetail";
 import Spinner from "./Spinner";
@@ -47,6 +47,9 @@ export default function NurseDashboard() {
   const [search, setSearch] = useState("");
   const [riskFilters, setRiskFilters] = useState(new Set()); // empty = show all
   const [procedureFilter, setProcedureFilter] = useState("");
+  // Patients whose app couldn't complete its ER-recommendation check. A quiet
+  // screen on the patient side must not be mistaken for a well patient.
+  const [checkFailures, setCheckFailures] = useState([]);
 
   function refresh() {
     setLoading(true);
@@ -73,6 +76,10 @@ export default function NurseDashboard() {
         ).then((entries) => setTrends(Object.fromEntries(entries)));
       })
       .catch(() => setLoading(false));
+
+    listFollowupCheckFailures()
+      .then(setCheckFailures)
+      .catch(() => setCheckFailures([]));
   }
 
   useEffect(refresh, []);
@@ -126,6 +133,19 @@ export default function NurseDashboard() {
         </div>
       </div>
       <RiskLevelsInfo />
+
+      {checkFailures.length > 0 && (
+        <div className="check-failure-banner" role="status">
+          <span className="check-failure-icon">⚠</span>
+          <span>
+            <strong>Status check didn&apos;t run</strong> for{" "}
+            {checkFailures.map((f) => f.patient_name).join(", ")}. Their app
+            couldn&apos;t reach the server, so no escalation check was
+            performed — they were shown a generic warn-signs message. Worth a
+            manual look.
+          </span>
+        </div>
+      )}
 
       {topAlert && (
         <div

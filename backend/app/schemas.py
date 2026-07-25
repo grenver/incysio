@@ -67,6 +67,20 @@ class FollowupOut(BaseModel):
     reasons: list[str]
 
 
+class FollowupCheckFailureOut(BaseModel):
+    """A patient whose browser couldn't complete the ER-recommendation check.
+
+    Operational telemetry surfaced on the nurse dashboard so a human knows the
+    check didn't run -- see app/client_events.py. Not clinical data.
+    """
+
+    patient_id: int
+    patient_name: str
+    count: int
+    first_failed_at: datetime
+    last_failed_at: datetime
+
+
 class AlertOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

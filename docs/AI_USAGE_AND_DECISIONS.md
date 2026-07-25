@@ -81,6 +81,7 @@ _(Capture 2–3 representative prompts/workflows here for the slide.)_
 | psycopg3 (not psycopg2) | Python 3.14 has no psycopg2 wheel; psycopg3 ships one |
 | SQLite fallback alongside Postgres | Zero-setup smoke tests / demo resilience |
 | Providers degrade to mock on failure | Check-in flow never breaks mid-demo |
+| ER banner fails **safe**, not closed, when its check can't run | Rendering nothing on a fetch error is indistinguishable from "you're fine" — the wrong default for the one screen meant to catch a deteriorating patient. One retry with backoff; if that fails, an amber "couldn't verify" message naming the red flags (wound opening, fever ≥ 38 °C, severe or worsening pain). It never claims an ER visit *is* needed — we don't know that — it just refuses to imply the opposite. The failure is reported to the backend, logged, and shown on the nurse dashboard so a human knows the check didn't run |
 
 ## Lessons learned (for the disclosure slide)
 

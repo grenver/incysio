@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from . import client_events
 from .config import settings
 from .db import get_db, init_db
 from .followup import FollowupPriority, compute_followup_priority
@@ -21,6 +22,7 @@ from .schemas import (
     AskRequest,
     AskResponse,
     CheckinOut,
+    FollowupCheckFailureOut,
     FollowupOut,
     NoteIn,
     NoteOut,
@@ -147,6 +149,29 @@ def patient_followup(patient_id: int, db: Session = Depends(get_db)) -> Followup
         raise HTTPException(status_code=404, detail="Patient not found")
     result = _followup_for(db, patient_id)
     return FollowupOut(priority=result.priority, er_recommended=result.er_recommended, reasons=result.reasons)
+
+
+@app.post("/api/patients/{patient_id}/followup/report-check-failure", status_code=202)
+def report_followup_check_failure(patient_id: int, db: Session = Depends(get_db)) -> dict:
+    """The patient app calls this when it cannot complete the ER-recommendation
+    check (after its own retry). Records + logs the failure so a nurse can see
+    the check didn't run -- see app/client_events.py.
+
+    Deliberately does NOT 404 on an unknown patient: a stale patient_id is one
+    of the reasons the check fails in the first place, and losing the signal is
+    worse than recording it against an unknown name. Purely observational --
+    nothing here feeds followup.py or risk.py.
+    """
+    patient = db.get(Patient, patient_id)
+    name = patient.name if patient else f"unknown patient #{patient_id}"
+    entry = client_events.record_followup_check_failure(patient_id, name)
+    return {"recorded": True, "count": entry["count"]}
+
+
+@app.get("/api/followup/check-failures", response_model=list[FollowupCheckFailureOut])
+def list_followup_check_failures() -> list[FollowupCheckFailureOut]:
+    """Recent client-side ER-check failures, for the nurse dashboard indicator."""
+    return [FollowupCheckFailureOut(**e) for e in client_events.list_followup_check_failures()]
 
 
 # ------------------------------------------------------------------ check-in

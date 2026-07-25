@@ -74,6 +74,19 @@ export function getFollowup(patientId) {
   return request(`/api/patients/${patientId}/followup`);
 }
 
+// Tells the backend the patient app couldn't complete the ER-recommendation
+// check, so a nurse can see it didn't run. Observational only -- never feeds
+// the deterministic follow-up/risk engines.
+export function reportFollowupCheckFailure(patientId) {
+  return request(`/api/patients/${patientId}/followup/report-check-failure`, {
+    method: "POST",
+  });
+}
+
+export function listFollowupCheckFailures() {
+  return request("/api/followup/check-failures");
+}
+
 export function createNote(patientId, text) {
   return request(`/api/patients/${patientId}/notes`, {
     method: "POST",
