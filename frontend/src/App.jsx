@@ -60,6 +60,12 @@ export default function App() {
   const [patientsLoading, setPatientsLoading] = useState(true);
   const [a11yMode, setA11yMode] = useState(false); // larger text + high contrast, patient view only
   const [demoControlsOpen, setDemoControlsOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    localStorage.setItem("darkMode", String(darkMode));
+  }, [darkMode]);
 
   useEffect(() => {
     listPatients()
@@ -102,6 +108,15 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
+          <button
+            type="button"
+            className="dark-mode-toggle"
+            onClick={() => setDarkMode((v) => !v)}
+            aria-pressed={darkMode}
+            title="Toggle dark mode"
+          >
+            {darkMode ? "☀️ Light" : "🌙 Dark"}
+          </button>
           <ProviderStatusPill />
           {role === "patient" && activePatient && (
             <NotificationBell mode="patient" patientId={activePatient.id} />
