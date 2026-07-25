@@ -54,7 +54,7 @@ def _followup_for(db: Session, patient_id: int) -> FollowupPriority:
     return compute_followup_priority([_checkin_to_dict(c) for c in recent])
 
 
-app = FastAPI(title="Post-Op Recovery Assistant API", version="0.1.0")
+app = FastAPI(title="Incysio API", version="0.1.0")
 
 # Dev CORS: React dev server (Vite) on 5173.
 app.add_middleware(
