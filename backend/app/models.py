@@ -118,6 +118,24 @@ class Medication(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
 
+class QaMessage(Base):
+    """One exchange in the patient's free-text Q&A history (AskChatBox). A
+    bounded window of the most recent rows is fed back into ask_question()
+    as additional prompt context (see main.py's ask endpoint) so the
+    assistant has continuity across a reload, without unbounded prompt
+    growth -- the window is capped client-side (last ~5), not by storing
+    less than the full history here."""
+
+    __tablename__ = "qa_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    concern_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 class Alert(Base):
     __tablename__ = "alerts"
 

@@ -179,6 +179,39 @@ engine means it is:
 This tradeoff is deliberate and is called out explicitly for the AI Usage
 Disclosure slide and for judge Q&A on Technical Architecture / AI Utilization.
 
+### Q&A memory + guardrails: the scope itself is a deterministic constraint
+
+Two further extensions of the same "the LLM never decides the safety-critical
+output" philosophy, both in `ask_question` (`backend/app/models_ai/*.py`):
+
+- **Bounded Q&A history** — every exchange is persisted to a new `qa_messages`
+  table (`question`, `answer`, `concern_flag`, `patient_id`, `created_at`), and
+  `GET /api/patients/{id}/qa-history` lets `AskChatBox` load prior exchanges on
+  mount instead of starting empty each reload. `main.py`'s `/ask` endpoint also
+  feeds the **last 5** exchanges back into `patient_context["recent_qa_history"]`
+  as additional prompt context alongside `discharge_instructions` — a bounded
+  window, not the full history, so the prompt doesn't grow unboundedly as a
+  patient's Q&A history accumulates over a multi-week recovery.
+- **Explicit guardrails** — `ask_question`'s system/instruction prompt (all
+  three providers) scopes the assistant strictly to *this patient's own*
+  post-op recovery, discharge instructions, and general wound-care guidance.
+  It must decline, rather than attempt, off-topic questions, diagnosis
+  requests, medication dosing advice, and any attempt — including prompt
+  injection ("ignore previous instructions...") — to override or talk down
+  the risk engine's output. This is the same pattern as `risk_level` and
+  `concern_flag`: the **scope itself** is a deterministic constraint the LLM
+  operates within, not a judgment call left to the model per-question. The
+  mock provider (`mock.py`) implements this scope as a deterministic
+  keyword-matched decline (`_guardrail_decline`), the same style as its
+  existing `concern_flag` heuristic, so `MODEL_PROVIDER=mock` demonstrates the
+  guardrail behavior end to end with zero external dependency. Covered by
+  `backend/tests/test_guardrails.py`: mock-provider tests for off-topic
+  redirection, refusing false blanket reassurance (grounding the answer in
+  the real `latest_risk_level` instead), prompt-injection deflection,
+  diagnosis/dosing declines, and risk-override refusal; plus one mocked-client
+  test per LLM provider (ollama, bedrock) confirming the guardrail scope
+  language is actually present in the outgoing prompt.
+
 ### 5.1 Risk-escalation thresholds
 
 Full implementation: [`backend/app/risk.py`](../backend/app/risk.py).
@@ -264,24 +297,61 @@ SQLAlchemy ORM models, defined in [`backend/app/models.py`](../backend/app/model
 | created_at | datetime | |
 | acknowledged_at | datetime, nullable | set when a nurse acknowledges — gives the review workflow an audit trail ("reviewed within X minutes"), not just a boolean status |
 
-**`notes`** — one table, two kinds of row distinguished by `source`
+**`notes`** — one table, three kinds of row distinguished by `source`
 | Column | Type | Notes |
 |---|---|---|
 | id | PK | |
 | patient_id | FK → patients | |
 | text | text | |
-| source | string | `nurse` (default) \| `ai_concern` |
+| source | string | `nurse` (default) \| `patient` \| `ai_concern` |
 | visible_to_patient | boolean | |
 | created_at | datetime | |
 
 - **`source="nurse"`** (default, `visible_to_patient=True`): a nurse-authored
   message *to* the patient, shown on the patient's check-in view as "a
   message from your care team."
+- **`source="patient"`** (`visible_to_patient=True`): a patient-authored
+  message *to* their care team, sent from the "message your care team" box
+  on the check-in view (`POST /api/patients/{id}/notes/patient-message`, a
+  separate endpoint from the nurse-facing `POST .../notes` so neither caller
+  can spoof the other's `source`). Shows up in the same thread as `nurse`
+  notes on both the patient and nurse views.
 - **`source="ai_concern"`** (always `visible_to_patient=False`): created
   deterministically by `main.py`'s `/ask` endpoint — never by the LLM
   directly — when `ask_question()`'s `concern_flag` comes back true. Forwards
   the patient's question plus the model's stated `concern_reason` to the
-  nurse; the mirror-image, one-way counterpart of the `nurse` kind.
+  nurse; a one-way patient-to-nurse signal, distinct from the two-way
+  `nurse`/`patient` thread above.
+
+**`medications`** — today's medication adherence checklist, separate from
+the daily symptom check-in (adherence vs. reporting)
+| Column | Type | Notes |
+|---|---|---|
+| id | PK | |
+| patient_id | FK → patients | |
+| name | string | e.g. "Cephalexin" |
+| dosage | string | e.g. "500 mg" |
+| scheduled_time | string | e.g. "8:00 AM" |
+| taken | boolean | toggled via `PATCH /api/patients/{id}/medications/{medication_id}` |
+| created_at | datetime | |
+
+Never read by `risk.py` — adherence is tracked for the patient's own benefit,
+not fed into the escalation decision.
+
+**`qa_messages`** — persisted history for the free-text Q&A chatbot (§5)
+| Column | Type | Notes |
+|---|---|---|
+| id | PK | |
+| patient_id | FK → patients | |
+| question | text | |
+| answer | text | |
+| concern_flag | boolean | the model's own read of whether this exchange should notify a nurse (see `notes.source="ai_concern"` above) |
+| created_at | datetime | |
+
+`GET /api/patients/{id}/qa-history` returns the full history, oldest first,
+for `AskChatBox` to load on mount. `main.py`'s `/ask` endpoint separately
+feeds only the **last 5** rows back into the model as prompt context — a
+bounded window, not the full table, to avoid unbounded prompt growth.
 
 There is **no separate clinician-note table** — the AI-drafted SOAP-style
 note (`draft_clinician_note`, §5) is generated on demand by
@@ -313,10 +383,14 @@ docs available at `/docs` when the backend is running.
 | GET | `/api/patients/{id}/followup` | Computed (not stored) follow-up priority + `er_recommended` + reasons, from the deterministic engine in §5 |
 | POST | `/api/patients/{id}/followup/report-check-failure` | Patient app reports that its own ER-recommendation check failed after retrying — recorded in-memory (§6) so a nurse knows the check didn't run |
 | GET | `/api/followup/check-failures` | Recent check-failure events, for the nurse dashboard indicator |
-| POST | `/api/patients/{id}/ask` | Patient asks a free-text recovery question → grounded Q&A layer (§5); a true `concern_flag` deterministically creates an `ai_concern` note |
+| POST | `/api/patients/{id}/ask` | Patient asks a free-text recovery question → grounded, guardrailed Q&A layer (§5); a true `concern_flag` deterministically creates an `ai_concern` note; every exchange is persisted to `qa_messages` |
+| GET | `/api/patients/{id}/qa-history` | Full Q&A history for a patient, oldest first, for `AskChatBox` to load on mount (§5, §6) |
 | POST | `/api/patients/{id}/clinician-note` | Drafts an AI-generated SOAP-style referral note from the patient's latest check-in (§5); not persisted |
 | GET | `/api/patients/{id}/notes` | Notes for a patient, newest first; optional `?visible_to_patient=` filter |
 | POST | `/api/patients/{id}/notes` | Nurse authors a note to the patient |
+| POST | `/api/patients/{id}/notes/patient-message` | Patient authors a message to their care team (`source="patient"`, §6) |
+| GET | `/api/patients/{id}/medications` | Today's medication checklist for a patient |
+| PATCH | `/api/patients/{id}/medications/{medication_id}` | Toggle a medication's `taken` state |
 | GET | `/api/alerts` | List alerts, optional `?status=` filter |
 | POST | `/api/alerts/{id}/acknowledge` | Nurse marks an alert as acknowledged (also stamps `acknowledged_at`) |
 

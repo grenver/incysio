@@ -65,6 +65,10 @@ export function askQuestion(patientId, question) {
   });
 }
 
+export function getQaHistory(patientId) {
+  return request(`/api/patients/${patientId}/qa-history`);
+}
+
 export function listNotes(patientId, visibleToPatient) {
   const q = typeof visibleToPatient === "boolean" ? `?visible_to_patient=${visibleToPatient}` : "";
   return request(`/api/patients/${patientId}/notes${q}`);

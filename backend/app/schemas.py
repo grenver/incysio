@@ -129,6 +129,17 @@ class MedicationTakenIn(BaseModel):
     taken: bool
 
 
+class QaMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    patient_id: int
+    question: str
+    answer: str
+    concern_flag: bool
+    created_at: datetime
+
+
 class NoteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

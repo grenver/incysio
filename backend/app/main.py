@@ -16,7 +16,7 @@ from . import client_events
 from .config import settings
 from .db import get_db, init_db
 from .followup import FollowupPriority, compute_followup_priority
-from .models import Alert, Checkin, Medication, Note, Patient
+from .models import Alert, Checkin, Medication, Note, Patient, QaMessage
 from .models_ai import ask_question, draft_clinician_note
 from .schemas import (
     AlertOut,
@@ -32,6 +32,7 @@ from .schemas import (
     NoteOut,
     PatientOut,
     PatientSummary,
+    QaMessageOut,
 )
 from .services import process_checkin
 
@@ -215,13 +216,32 @@ async def create_checkin(
 
 
 # ------------------------------------------------------------------ ask
+_QA_HISTORY_WINDOW = 5  # bounded window fed back as prompt context, not full history
+
+
+@app.get("/api/patients/{patient_id}/qa-history", response_model=list[QaMessageOut])
+def qa_history(patient_id: int, db: Session = Depends(get_db)) -> list[QaMessage]:
+    """Full Q&A history for a patient, oldest first -- lets AskChatBox load
+    prior exchanges on mount instead of starting empty each reload."""
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return (
+        db.query(QaMessage)
+        .filter(QaMessage.patient_id == patient_id)
+        .order_by(QaMessage.created_at.asc())
+        .all()
+    )
+
+
 @app.post("/api/patients/{patient_id}/ask", response_model=AskResponse)
 def ask_patient_question(
     patient_id: int, body: AskRequest, db: Session = Depends(get_db)
 ) -> AskResponse:
-    """Free-text Q&A about a patient's own recovery. Stateless -- no message
-    history persistence, grounded in their latest check-in AND their
-    discharge_instructions (direct context injection, see models_ai/*.py).
+    """Free-text Q&A about a patient's own recovery, grounded in their latest
+    check-in, their discharge_instructions, and a bounded window of their own
+    recent Q&A history (direct context injection, see models_ai/*.py) so the
+    assistant has continuity across a reload without unbounded prompt growth.
+    Each successful exchange is persisted to qa_messages afterward.
 
     If the model's concern_flag comes back true, this endpoint -- not the
     LLM -- deterministically forwards the question to the nurse as an
@@ -238,6 +258,13 @@ def ask_patient_question(
         .order_by(Checkin.created_at.desc())
         .first()
     )
+    recent_history = (
+        db.query(QaMessage)
+        .filter(QaMessage.patient_id == patient_id)
+        .order_by(QaMessage.created_at.desc())
+        .limit(_QA_HISTORY_WINDOW)
+        .all()
+    )
     patient_context = {
         "procedure": patient.procedure,
         "surgery_date": patient.surgery_date.isoformat(),
@@ -245,8 +272,21 @@ def ask_patient_question(
         "latest_risk_level": latest.risk_level if latest else None,
         "latest_symptoms": latest.symptoms if latest else None,
         "latest_vision_findings": latest.vision_output if latest else None,
+        "recent_qa_history": [
+            {"question": m.question, "answer": m.answer}
+            for m in reversed(recent_history)
+        ],
     }
     result = ask_question(patient_context, body.question)
+
+    db.add(
+        QaMessage(
+            patient_id=patient_id,
+            question=body.question,
+            answer=result.answer,
+            concern_flag=result.concern_flag,
+        )
+    )
 
     if result.concern_flag:
         db.add(
@@ -260,7 +300,7 @@ def ask_patient_question(
                 visible_to_patient=False,
             )
         )
-        db.commit()
+    db.commit()
 
     return AskResponse(
         answer=result.answer,

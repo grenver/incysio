@@ -1,16 +1,27 @@
-import { useState } from "react";
-import { askQuestion } from "../api";
+import { useEffect, useState } from "react";
+import { askQuestion, getQaHistory } from "../api";
 import { splitDegradeNotice } from "../aiDegrade";
 
 // Grounded in the patient's own latest check-in on the backend, via the
 // same swappable models_ai provider abstraction used for vision/reasoning.
-// Keeps the full exchange list (not just the latest pair) so a patient can
-// scroll back through everything they've asked this session.
+// Loads persisted Q&A history on mount (qa_messages table, see main.py) so
+// the thread survives a reload instead of starting empty every time; the
+// backend also feeds a bounded window of this same history back into
+// ask_question() as prompt context.
 export default function AskChatBox({ patientId }) {
   const [question, setQuestion] = useState("");
   const [exchanges, setExchanges] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setExchanges([]);
+    getQaHistory(patientId)
+      .then((history) => {
+        setExchanges(history.map((h) => ({ question: h.question, text: h.answer })));
+      })
+      .catch(() => {});
+  }, [patientId]);
 
   async function onAsk(e) {
     e.preventDefault();
