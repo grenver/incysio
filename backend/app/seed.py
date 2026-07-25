@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from .config import settings
 from .db import SessionLocal, init_db
-from .models import Alert, Checkin, Note, Patient
+from .models import Alert, Checkin, Medication, Note, Patient
 from .models_ai import synthesize_risk
 from .models_ai.schemas import VisionFindings
 
@@ -112,6 +112,11 @@ _SCENARIOS: list[dict] = [
             "pain or swelling and call immediately if it occurs."
         ),
         "next_appointment_days": 14,
+        "medications": [
+            ("Enoxaparin (Lovenox)", "40 mg subcutaneous injection", "8:00 AM"),
+            ("Acetaminophen", "650 mg", "8:00 AM"),
+            ("Acetaminophen", "650 mg", "8:00 PM"),
+        ],
         "timeline": [  # healing well throughout
             (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
                             observations="Clean incision, mild expected redness."),
@@ -137,6 +142,12 @@ _SCENARIOS: list[dict] = [
             "redness, or worsening abdominal pain."
         ),
         "next_appointment_days": 10,
+        "medications": [
+            ("Cephalexin", "500 mg", "8:00 AM"),
+            ("Cephalexin", "500 mg", "2:00 PM"),
+            ("Cephalexin", "500 mg", "8:00 PM"),
+            ("Ibuprofen", "400 mg as needed", "8:00 AM"),
+        ],
         "timeline": [
             (VisionFindings(redness="mild", swelling="mild", discharge="serous", confidence=0.84,
                             observations="Small serous drainage, mild redness."),
@@ -159,6 +170,12 @@ _SCENARIOS: list[dict] = [
             "foul-smelling discharge."
         ),
         "next_appointment_days": 7,
+        "medications": [
+            ("Amoxicillin-clavulanate", "875 mg", "8:00 AM"),
+            ("Amoxicillin-clavulanate", "875 mg", "8:00 PM"),
+            ("Ibuprofen", "600 mg", "8:00 AM"),
+            ("Docusate sodium (stool softener)", "100 mg", "8:00 PM"),
+        ],
         # Clear deterioration then recovery -- the headline demo case, and
         # the one scenario that shows the loop actually closing on screen:
         # photo -> AI flags it -> nurse notified -> nurse contacts patient
@@ -201,6 +218,11 @@ _SCENARIOS: list[dict] = [
             "open up, if you develop a fever, or if pain suddenly worsens."
         ),
         "next_appointment_days": 21,
+        "medications": [
+            ("Acetaminophen", "1000 mg", "8:00 AM"),
+            ("Acetaminophen", "1000 mg", "8:00 PM"),
+            ("Docusate sodium (stool softener)", "100 mg", "8:00 AM"),
+        ],
         "timeline": [  # sudden spike: dehiscence + fever
             (VisionFindings(redness="mild", swelling="mild", confidence=0.9,
                             observations="Healing normally, mild redness."),
@@ -224,6 +246,11 @@ _SCENARIOS: list[dict] = [
             "promptly."
         ),
         "next_appointment_days": 12,
+        "medications": [
+            ("Cephalexin", "500 mg", "8:00 AM"),
+            ("Cephalexin", "500 mg", "8:00 PM"),
+            ("Oxycodone", "5 mg as needed", "8:00 AM"),
+        ],
         "timeline": [  # low-confidence guard demonstrator
             (VisionFindings(redness="mild", swelling="none", confidence=0.38,
                             observations="Image blurry / poorly lit; low-confidence read."),
@@ -240,6 +267,7 @@ def seed() -> None:
         # Idempotent-ish: clear existing seed data first.
         db.query(Alert).delete()
         db.query(Note).delete()
+        db.query(Medication).delete()
         db.query(Checkin).delete()
         db.query(Patient).delete()
         db.commit()
@@ -256,6 +284,17 @@ def seed() -> None:
             )
             db.add(patient)
             db.flush()
+
+            for med_name, dosage, scheduled_time in sc.get("medications", []):
+                db.add(
+                    Medication(
+                        patient_id=patient.id,
+                        name=med_name,
+                        dosage=dosage,
+                        scheduled_time=scheduled_time,
+                        taken=False,
+                    )
+                )
 
             n = len(sc["timeline"])
             interstitial_notes = {day: text for day, text in sc.get("interstitial_notes", [])}

@@ -102,6 +102,22 @@ class Note(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 
 
+class Medication(Base):
+    """A prescribed medication + schedule for a patient's recovery, tracked
+    separately from the daily symptom check-in -- adherence (did I take my
+    meds) is a different concern from reporting (how am I feeling today)."""
+
+    __tablename__ = "medications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    dosage: Mapped[str] = mapped_column(String(100), nullable=False)
+    scheduled_time: Mapped[str] = mapped_column(String(20), nullable=False)  # e.g. "8:00 AM"
+    taken: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 class Alert(Base):
     __tablename__ = "alerts"
 

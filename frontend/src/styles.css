@@ -342,6 +342,18 @@ body {
 .note-author { display: block; font-weight: 600; margin-bottom: 2px; }
 .care-team-thread { margin-bottom: 14px; }
 
+/* medications -- visually distinct (amber accent) from the symptom check-in */
+.medication-card { border-left: 4px solid #b45309; background: #fffaf0; }
+.medication-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.medication-item {
+  padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--border);
+}
+.medication-item label.checkbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.medication-name { font-weight: 600; }
+.medication-detail { margin-left: auto; }
+.medication-item-taken { opacity: 0.65; }
+.medication-item-taken .medication-name { text-decoration: line-through; }
+
 .care-team-note {
   margin-bottom: 18px; padding: 14px 16px; border-radius: 10px;
   background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a5f;

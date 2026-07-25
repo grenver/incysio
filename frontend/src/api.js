@@ -103,6 +103,18 @@ export function sendPatientMessage(patientId, text) {
   });
 }
 
+export function listMedications(patientId) {
+  return request(`/api/patients/${patientId}/medications`);
+}
+
+export function setMedicationTaken(patientId, medicationId, taken) {
+  return request(`/api/patients/${patientId}/medications/${medicationId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taken }),
+  });
+}
+
 export function listAlerts(status) {
   const q = status ? `?status=${status}` : "";
   return request(`/api/alerts${q}`);

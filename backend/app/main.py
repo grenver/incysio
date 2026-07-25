@@ -16,7 +16,7 @@ from . import client_events
 from .config import settings
 from .db import get_db, init_db
 from .followup import FollowupPriority, compute_followup_priority
-from .models import Alert, Checkin, Note, Patient
+from .models import Alert, Checkin, Medication, Note, Patient
 from .models_ai import ask_question, draft_clinician_note
 from .schemas import (
     AlertOut,
@@ -26,6 +26,8 @@ from .schemas import (
     ClinicianNoteOut,
     FollowupCheckFailureOut,
     FollowupOut,
+    MedicationOut,
+    MedicationTakenIn,
     NoteIn,
     NoteOut,
     PatientOut,
@@ -355,6 +357,34 @@ def create_patient_message(patient_id: int, body: NoteIn, db: Session = Depends(
     db.commit()
     db.refresh(note)
     return note
+
+
+# ------------------------------------------------------------------ medications
+@app.get("/api/patients/{patient_id}/medications", response_model=list[MedicationOut])
+def list_medications(patient_id: int, db: Session = Depends(get_db)) -> list[Medication]:
+    """Today's medication checklist for a patient -- separate from the daily
+    symptom check-in (adherence vs. reporting, see models.Medication)."""
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return (
+        db.query(Medication)
+        .filter(Medication.patient_id == patient_id)
+        .order_by(Medication.scheduled_time.asc())
+        .all()
+    )
+
+
+@app.patch("/api/patients/{patient_id}/medications/{medication_id}", response_model=MedicationOut)
+def set_medication_taken(
+    patient_id: int, medication_id: int, body: MedicationTakenIn, db: Session = Depends(get_db)
+) -> Medication:
+    medication = db.get(Medication, medication_id)
+    if not medication or medication.patient_id != patient_id:
+        raise HTTPException(status_code=404, detail="Medication not found")
+    medication.taken = body.taken
+    db.commit()
+    db.refresh(medication)
+    return medication
 
 
 # ------------------------------------------------------------------ alerts

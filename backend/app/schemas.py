@@ -113,6 +113,22 @@ class NoteIn(BaseModel):
     text: str
 
 
+class MedicationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    patient_id: int
+    name: str
+    dosage: str
+    scheduled_time: str
+    taken: bool
+    created_at: datetime
+
+
+class MedicationTakenIn(BaseModel):
+    taken: bool
+
+
 class NoteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

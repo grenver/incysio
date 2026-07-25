@@ -9,6 +9,7 @@ import CareTeamMessageBox from "./CareTeamMessageBox";
 import CareTeamReviewed from "./CareTeamReviewed";
 import CareTeamRoster from "./CareTeamRoster";
 import DischargeInfo from "./DischargeInfo";
+import MedicationChecklist from "./MedicationChecklist";
 import ErBanner from "./ErBanner";
 import { recoveryDay } from "../recoveryDay";
 import { SYMPTOM_ICONS } from "../symptomIcons";
@@ -78,6 +79,7 @@ export default function CheckinForm({ patient }) {
     <CareTeamReviewed patientId={patient.id} />
     <LatestNote patientId={patient.id} />
     <DischargeInfo patientId={patient.id} />
+    <MedicationChecklist patientId={patient.id} />
     <div className="card">
       <h2>Daily check-in</h2>
       <p className="muted">
