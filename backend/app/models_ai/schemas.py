@@ -69,3 +69,16 @@ class AskResult:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+@dataclass
+class ClinicianNoteResult:
+    """Output of draft_clinician_note -- an AI-drafted SOAP-style note a
+    nurse can review/edit before sending to the attending doctor. Language
+    only, same philosophy as RiskResult: the risk_level it references is
+    already decided by risk.py and is never re-derived or overridden here."""
+
+    note: str = ""
+
+    def to_dict(self) -> dict:
+        return asdict(self)

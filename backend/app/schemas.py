@@ -103,6 +103,10 @@ class AskResponse(BaseModel):
     concern_reason: str
 
 
+class ClinicianNoteOut(BaseModel):
+    note: str
+
+
 class NoteIn(BaseModel):
     text: str
 

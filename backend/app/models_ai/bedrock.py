@@ -22,7 +22,7 @@ import boto3
 from ..config import settings
 from ..risk import score_risk
 from . import mock
-from .schemas import AskResult, RiskResult, VisionFindings
+from .schemas import AskResult, ClinicianNoteResult, RiskResult, VisionFindings
 
 _VISION_PROMPT = """You are a wound-care vision assistant. Look at this post-surgical \
 incision photo and return ONLY a JSON object with these exact keys:
@@ -65,6 +65,16 @@ bleeding, difficulty breathing, or saying symptoms are rapidly worsening. This i
 informational only: you are not deciding any risk level or triggering anything
 yourself, a human reviews every concern_flag. Do not add commentary before or after
 the JSON."""
+
+_CLINICIAN_NOTE_PROMPT = """You are drafting a brief SOAP-style clinical note for a nurse \
+to review and hand to the attending doctor, based on a patient's post-op check-in. Return \
+ONLY JSON with one key:
+{
+  "note": "S/O/A/P formatted note, 4-6 short lines total, clinical but plain"
+}
+The risk level given is already decided -- do not change or second-guess it, only describe \
+it in the Assessment line. This is an AI-drafted note; the nurse reviews it before sending.
+Do not add commentary before or after the JSON."""
 
 _client = None
 
@@ -195,4 +205,25 @@ def ask_question(patient_context: dict, question: str) -> AskResult:
     except Exception as exc:  # noqa: BLE001 -- degrade to deterministic templates
         result = mock.ask_question(patient_context, question)
         result.answer = f"[bedrock unavailable: {exc}] " + result.answer
+        return result
+
+
+def draft_clinician_note(patient_context: dict, checkin: dict) -> ClinicianNoteResult:
+    prompt = (
+        _CLINICIAN_NOTE_PROMPT
+        + "\n\nPATIENT CONTEXT:\n"
+        + json.dumps(patient_context, indent=2)
+        + "\n\nCHECK-IN:\n"
+        + json.dumps(checkin, indent=2)
+    )
+    try:
+        raw = _invoke([{"type": "text", "text": prompt}], max_tokens=400)
+        data = _extract_json(raw)
+        note = (data.get("note") or "").strip()
+        if not note:
+            raise ValueError("empty note from model")
+        return ClinicianNoteResult(note=note)
+    except Exception as exc:  # noqa: BLE001 -- degrade to deterministic template
+        result = mock.draft_clinician_note(patient_context, checkin)
+        result.note = f"[bedrock unavailable: {exc}] " + result.note
         return result

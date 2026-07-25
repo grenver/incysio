@@ -6,7 +6,7 @@ functions and never learn which provider answered.
 from __future__ import annotations
 
 from ..config import settings
-from .schemas import AskResult, RiskResult, VisionFindings
+from .schemas import AskResult, ClinicianNoteResult, RiskResult, VisionFindings
 
 
 def analyze_wound_photo(image_bytes: bytes) -> VisionFindings:
@@ -51,3 +51,19 @@ def ask_question(patient_context: dict, question: str) -> AskResult:
     else:
         from . import mock as backend
     return backend.ask_question(patient_context, question)
+
+
+def draft_clinician_note(patient_context: dict, checkin: dict) -> ClinicianNoteResult:
+    """Draft a short SOAP-style note a nurse can hand to the attending
+    doctor, reusing data already captured by the check-in (vision findings,
+    symptoms, risk level/rationale) -- net-new AI Utilization surface area,
+    no new subsystem. A nurse reviews/edits before it's actually sent;
+    nothing here is persisted or transmitted on its own."""
+    provider = settings.model_provider.lower()
+    if provider == "ollama":
+        from . import ollama as backend
+    elif provider == "bedrock":
+        from . import bedrock as backend
+    else:
+        from . import mock as backend
+    return backend.draft_clinician_note(patient_context, checkin)

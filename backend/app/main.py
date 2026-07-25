@@ -17,12 +17,13 @@ from .config import settings
 from .db import get_db, init_db
 from .followup import FollowupPriority, compute_followup_priority
 from .models import Alert, Checkin, Note, Patient
-from .models_ai import ask_question
+from .models_ai import ask_question, draft_clinician_note
 from .schemas import (
     AlertOut,
     AskRequest,
     AskResponse,
     CheckinOut,
+    ClinicianNoteOut,
     FollowupCheckFailureOut,
     FollowupOut,
     NoteIn,
@@ -264,6 +265,41 @@ def ask_patient_question(
         concern_flag=result.concern_flag,
         concern_reason=result.concern_reason,
     )
+
+
+# ------------------------------------------------------------------ clinician note
+@app.post("/api/patients/{patient_id}/clinician-note", response_model=ClinicianNoteOut)
+def get_clinician_note(patient_id: int, db: Session = Depends(get_db)) -> ClinicianNoteOut:
+    """AI-drafted SOAP-style note for the nurse to review before handing to
+    the attending doctor -- reuses the patient's latest check-in data, no
+    new AI subsystem. Nothing here is sent anywhere; it's drafted on demand
+    and the nurse decides whether/how to use it."""
+    patient = db.get(Patient, patient_id)
+    if not patient:
+        raise HTTPException(status_code=404, detail="Patient not found")
+
+    latest = (
+        db.query(Checkin)
+        .filter(Checkin.patient_id == patient_id)
+        .order_by(Checkin.created_at.desc())
+        .first()
+    )
+    if not latest:
+        raise HTTPException(status_code=404, detail="Patient has no check-ins yet")
+
+    patient_context = {
+        "procedure": patient.procedure,
+        "surgery_date": patient.surgery_date.isoformat(),
+    }
+    checkin_dict = {
+        "vision_output": latest.vision_output,
+        "symptoms": latest.symptoms,
+        "risk_level": latest.risk_level,
+        "risk_score": latest.risk_score,
+        "rationale": latest.rationale,
+    }
+    result = draft_clinician_note(patient_context, checkin_dict)
+    return ClinicianNoteOut(note=result.note)
 
 
 # ------------------------------------------------------------------ notes

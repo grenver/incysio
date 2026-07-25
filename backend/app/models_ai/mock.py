@@ -15,7 +15,7 @@ import hashlib
 import re
 
 from ..risk import score_risk
-from .schemas import AskResult, RiskResult, VisionFindings
+from .schemas import AskResult, ClinicianNoteResult, RiskResult, VisionFindings
 
 # Keyword-based concern heuristic, mirroring the same deterministic
 # keyword-matching style as the rest of this mock provider. A real model
@@ -177,3 +177,28 @@ def ask_question(patient_context: dict, question: str) -> AskResult:
         )
 
     return AskResult(answer=answer, concern_flag=concern_flag, concern_reason=concern_reason)
+
+
+def draft_clinician_note(patient_context: dict, checkin: dict) -> ClinicianNoteResult:
+    """Templated SOAP-style draft -- same deterministic-fallback role as the
+    rest of this mock provider."""
+    procedure = patient_context.get("procedure", "the patient's procedure")
+    vision = checkin.get("vision_output") or {}
+    symptoms = checkin.get("symptoms") or {}
+    level = (checkin.get("risk_level") or "low").upper()
+    score = checkin.get("risk_score", 0)
+
+    note = (
+        f"S: Post-op day check-in following {procedure}. Patient-reported pain "
+        f"{symptoms.get('pain_level', 'n/a')}/10"
+        f"{', fever ' + str(symptoms.get('fever_c')) + ' C' if symptoms.get('fever_c') else ''}.\n"
+        f"O: Wound photo shows redness={vision.get('redness', 'unknown')}"
+        f"{' (spreading)' if vision.get('redness_spreading') else ''}, "
+        f"swelling={vision.get('swelling', 'unknown')}, discharge={vision.get('discharge', 'none')}"
+        f"{', wound edge separation noted' if vision.get('wound_edge_separation') else ''}. "
+        f"Vision confidence {vision.get('confidence', 0):.2f}.\n"
+        f"A: Deterministic risk engine computed {level} risk (score {score}/100). "
+        f"{checkin.get('rationale', '')}\n"
+        f"P: {'Recommend prompt clinician review.' if level in ('MEDIUM', 'HIGH') else 'Continue routine monitoring, daily check-ins.'}"
+    )
+    return ClinicianNoteResult(note=note)
