@@ -41,15 +41,15 @@ This targets surgical site infection / readmission risk — a real clinical prob
 - **Reasoning/orchestration layer:** an LLM combines those structured findings with the symptom form, produces a risk level (low/medium/high) with rationale, writes the patient-facing message and nurse-facing summary. The low/medium/high decision itself comes from a deterministic rule engine (`backend/app/risk.py`), not the LLM — a hallucinated risk level is a clinical hazard, so escalation stays auditable and testable. The LLM only writes the language.
 - Two distinct model calls with two distinct jobs, not one API called twice — worth stating explicitly on the AI Usage Disclosure slide, regardless of which provider answers each call.
 
-### Intended production provider: AWS Bedrock (Claude Haiku 4.5)
-**Claude Haiku 4.5, via AWS Bedrock (`boto3`), is the intended production model for both layers** — a single multimodal model handles the vision-extraction call and the reasoning call. The `hackathon-team03` AWS account (`us-east-2`) is organizer-funded with hackathon credits, so Bedrock usage is cleared for cost.
+### Production provider: AWS Bedrock (Claude Haiku 4.5)
+**Claude Haiku 4.5, via AWS Bedrock (`boto3`), is the production model for both layers** — a single multimodal model handles the vision-extraction call and the reasoning call. The `hackathon-team03` AWS account (`us-east-2`) is organizer-funded with hackathon credits, so Bedrock usage is cleared for cost.
 
-**Current blocker:** credentials are issued and authenticate fine (`sts:GetCallerIdentity` and general SDK calls succeed), but `bedrock:InvokeModel` is still denied. Two IAM fixes so far: the first denied everything, the second scoped the grant to a foundation-model ARN — but Claude Haiku 4.5 in `us-east-2` is only invokable through the cross-region inference-profile ARN (`inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`), a distinct resource type needing its own grant. See `docs/TECHNICAL_DOCUMENTATION.md` § Challenges for the exact error and the policy request sent back to organizers. The Bedrock provider (`backend/app/models_ai/bedrock.py`) is fully implemented and unit-tested against a mocked boto3 client, and has now been verified end-to-end against live AWS up to this IAM boundary.
+**Status: working, verified end to end against live AWS.** The IAM blocker is resolved. It took three grants: the first denied `InvokeModel` entirely, the second scoped it to a *foundation-model* ARN, and the third — the one that worked — scoped it to the cross-region *inference-profile* ARN (`inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`). Claude Haiku 4.5 in `us-east-2` is only invokable through that profile, and it is a distinct IAM resource type from the foundation model it routes to, so a grant on one does not cover the other. See `docs/TECHNICAL_DOCUMENTATION.md` § Challenges for the exact errors — this is a strong judge-Q&A story, not just a footnote. The Bedrock provider (`backend/app/models_ai/bedrock.py`) is fully implemented, unit-tested against a mocked boto3 client, and confirmed live on the deployed EC2 instance.
 
 ### Local dev / demo fallback: Ollama
-Ollama (`qwen2.5vl:7b` for vision, `qwen3:8b` for reasoning, local HTTP API at `http://localhost:11434`) is the **local development and demo-fallback path** — used for offline dev and as the live-demo backup if Bedrock access doesn't land before the demo. It is not the intended production path.
+Ollama (`qwen2.5vl:7b` for vision, `qwen3:8b` for reasoning, local HTTP API at `http://localhost:11434`) is the **local development and demo-fallback path** — used for offline dev and as the live-demo backup if the deployed instance or Bedrock is unreachable on the day. It is not the production path.
 
-`MODEL_PROVIDER` still **defaults to `mock`** (deterministic, zero external deps) pending confirmed AWS access — do not flip the default away from `mock` without the user's go-ahead, since only they know when Bedrock credentials are actually usable.
+`MODEL_PROVIDER` **defaults to `mock`** (deterministic, zero external deps) in the committed config, so a fresh clone runs with no external dependencies. This is now a deliberate default, not a workaround — the **deployed EC2 instance runs `MODEL_PROVIDER=bedrock`**, set by `deploy/ec2-user-data.sh`, since the instance role supplies `InvokeModel` directly. Do not change the committed default without the user's go-ahead.
 
 **Design constraint: keep model calls behind a thin interface**, e.g.:
 - `analyze_wound_photo(image) -> structured findings`
@@ -62,8 +62,9 @@ This is what lets `MODEL_PROVIDER` switch between `mock` / `ollama` / `bedrock` 
 - **Frontend:** React — patient check-in view + nurse dashboard view
 - **Backend:** FastAPI (or Node/Express)
 - **Database:** Postgres — tables: `patients`, `checkins` (photo_url, symptoms, vision_output JSON, risk_score, ai_summary, timestamp), `alerts`
-- **Storage:** S3 for wound photos (once deployed to AWS)
-- **Deployment target:** AWS — single EC2 instance running the Dockerized stack via `docker compose` (chosen over Elastic Beanstalk's multi-container platform for simplicity given the time box; see `deploy/ec2-user-data.sh` and README § Deployment)
+- **Storage:** wound photos on a local `uploads/` Docker volume on the instance; S3 is a documented future enhancement, not built
+- **Deployment: live.** Single EC2 instance (`i-02b278775131be34e`, `us-east-2`) running the Dockerized stack via `docker compose`, chosen over Elastic Beanstalk's multi-container platform for simplicity given the time box. URL: `http://ec2-3-15-219-113.us-east-2.compute.amazonaws.com` (mock auth — Patient/Nurse toggle, no credentials). Running `MODEL_PROVIDER=bedrock` against live Claude Haiku 4.5 via the `HackathonEC2BedrockRole` instance role — no static AWS keys. See `deploy/ec2-user-data.sh` and README § Deployment.
+  - **No Elastic IP** (team IAM policy lacks `ec2:AllocateAddress`), so the public DNS name is stable for the instance's lifetime but **not across a stop/start** — do not stop this instance before the demo.
 
 ## MVP scope (given ~1.5 dev days)
 

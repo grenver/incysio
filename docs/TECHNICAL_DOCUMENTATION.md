@@ -6,9 +6,9 @@
 > overview, system architecture, tech stack, AI architecture, database design,
 > APIs, deployment guide, challenges, future enhancements — per the participant
 > guide). Content is pulled from [README.md](../README.md) and
-> [CLAUDE.md](../CLAUDE.md) and restructured into these sections. Fill in the
-> `TODO` markers before final submission (deployment URL/creds, screenshots,
-> challenges log).
+> [CLAUDE.md](../CLAUDE.md) and restructured into these sections. Deployment
+> URL and access details are filled in (§9) and the app is live. Remaining
+> `TODO` markers are optional colour — screenshots and post-demo Q&A notes.
 
 ---
 
@@ -417,12 +417,14 @@ architecture writeup. Two separate categories of AI use:
 A two-layer pipeline (vision extraction, then reasoning/language generation)
 behind a swappable provider interface:
 
-- **Intended production:** AWS Bedrock, **Anthropic Claude Haiku 4.5** — a
-  single multimodal model handles both the vision-extraction call and the
-  reasoning call, via `boto3`. Confirmed working end to end against live AWS
-  (see §10) — `MODEL_PROVIDER` remains `mock` by default in the committed
-  config; flipping the demo/production default to `bedrock` is a separate,
-  deliberate decision.
+- **Production — deployed and live:** AWS Bedrock, **Anthropic Claude Haiku
+  4.5** — a single multimodal model handles both the vision-extraction call
+  and the reasoning call, via `boto3`. Confirmed working end to end against
+  live AWS (see §10) and **currently running on the deployed EC2 instance**
+  with `MODEL_PROVIDER=bedrock`, authenticated by the
+  `HackathonEC2BedrockRole` instance role rather than static keys (see §9).
+  `MODEL_PROVIDER` remains `mock` in the *committed* config so a fresh clone
+  needs no external dependencies.
 - **Local dev / live-demo fallback:** self-hosted **Ollama**, running
   `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) as two separate
   open-weight models.
@@ -456,11 +458,18 @@ organizers throughout — see §10.
   the interface, app logic, DB, or frontend.
 - Building and testing the Bedrock integration against a *mocked* boto3
   client (rather than waiting for live AWS access) meant the AWS IAM
-  blocker cost zero implementation time, even though it's still blocking
-  the live demo path.
+  blocker cost essentially zero implementation time — when the correct
+  grant finally landed, the provider worked against live AWS with no code
+  changes.
+- Graceful degradation nearly masked a real integration bug: the
+  degrade-to-mock design kept check-ins returning 200s with plausible output
+  while every Bedrock call was failing, with the real error visible only
+  inline in `vision_output.observations`. Good resilience, bad
+  observability.
 
 ---
 
-*TODO before final submission: fill in deployment URL/credentials, verify all
-`TODO` markers above are resolved, and cross-check this doc against the
-current README.md / CLAUDE.md for drift before submitting.*
+*Before final submission: deployment URL and access details are in §9 and
+verified live. Remaining optional items — screenshots, and post-demo notes on
+how the risk-engine tradeoff landed in judge Q&A. Cross-check this doc against
+the current README.md / CLAUDE.md for drift before submitting.*

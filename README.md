@@ -70,9 +70,9 @@ Switch with one env var, `MODEL_PROVIDER`:
 
 | Provider | What it is | Status |
 |---|---|---|
-| `mock` | deterministic stub, zero external deps | **default — works today, and until AWS access is confirmed** |
+| `mock` | deterministic stub, zero external deps | **committed default** — so a fresh clone runs with nothing installed |
 | `ollama` | local open-weight models — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) — via HTTP | wired, tested (incl. graceful-degrade when no server is reachable); local dev / live-demo fallback |
-| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | wired, unit-tested against a mocked client; intended production path — credentials now issued and authenticate fine, but `InvokeModel` is still denied, narrowed to a missing IAM grant on the inference-profile ARN specifically (see [docs/TECHNICAL_DOCUMENTATION.md § Challenges](docs/TECHNICAL_DOCUMENTATION.md#10-challenges)) |
+| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | ✅ **live in production** — running on the deployed EC2 instance via the `HackathonEC2BedrockRole` instance role (no static keys), verified end to end. Also unit-tested against a mocked client |
 
 We started **local-first and free** (`mock`, then `ollama`) to avoid any
 cloud-billing risk while account access was unconfirmed. All three providers
@@ -89,7 +89,7 @@ since it never depends on the LLM in the first place (see above).
 - **Backend:** FastAPI (Python)
 - **Database:** Postgres (SQLAlchemy ORM); SQLite fallback for zero-setup runs
 - **Storage:** local `uploads/` (Docker volume when containerized); S3 planned once deployed (see Future Enhancements)
-- **Models:** AWS Bedrock — Anthropic **Claude Haiku 4.5** via `boto3` (intended production); Ollama — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) (local dev / demo fallback); deterministic `mock` provider (default)
+- **Models:** AWS Bedrock — Anthropic **Claude Haiku 4.5** via `boto3` (**production — deployed**); Ollama — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) (local dev / demo fallback); deterministic `mock` provider (default)
 - **Containerization:** Docker + Docker Compose (backend, frontend, Postgres); frontend served by **nginx**, reverse-proxying `/api` and `/uploads` to the backend container
 - **Testing:** pytest (backend — deterministic risk engine + all three model providers, each with mocked network/SDK calls)
 - **Dev tooling:** built with assistance from **Claude Code** (Anthropic's CLI coding agent) — see [docs/TECHNICAL_DOCUMENTATION.md § AI Usage Summary](docs/TECHNICAL_DOCUMENTATION.md#12-ai-usage-summary) for how it was used
@@ -185,7 +185,7 @@ If no Ollama server is reachable, both model calls degrade gracefully to the
 deterministic mock text (risk decision is unaffected) rather than erroring —
 verified in `backend/tests/test_ollama.py`.
 
-## Running with AWS Bedrock (intended production provider)
+## Running with AWS Bedrock (production provider)
 
 ```bash
 # in backend/.env:
@@ -198,14 +198,14 @@ python -m app.seed
 uvicorn app.main:app --port 8000 --reload
 ```
 
-**Status:** implemented and unit-tested against a mocked `boto3` client
-(`backend/tests/test_bedrock.py`), and now run twice against live AWS.
-Credentials are issued and authenticate fine (`sts:GetCallerIdentity` and
-general SDK calls succeed), but `InvokeModel` is still denied — narrowed to
-a missing IAM grant on the inference-profile ARN specifically, not the
-foundation-model ARN the org's second fix targeted (see
+**Status: working.** Implemented and unit-tested against a mocked `boto3`
+client (`backend/tests/test_bedrock.py`), and verified end to end against live
+AWS — this is what the deployed EC2 instance runs. Getting there took three
+IAM grants: the third and successful one scoped `bedrock:InvokeModel` to the
+cross-region **inference-profile** ARN, which is a distinct IAM resource type
+from the foundation-model ARN the earlier fix targeted (see
 [docs/TECHNICAL_DOCUMENTATION.md § Challenges](docs/TECHNICAL_DOCUMENTATION.md#10-challenges)
-for the exact error and ARN).
+for the exact errors and ARNs).
 
 ---
 
@@ -243,7 +243,7 @@ backend/
       schemas.py         provider-agnostic VisionFindings / RiskResult contracts
       mock.py            deterministic provider (default)
       ollama.py          local open-weight provider (dev / demo fallback)
-      bedrock.py         AWS Bedrock / Claude Haiku 4.5 provider (intended production)
+      bedrock.py         AWS Bedrock / Claude Haiku 4.5 provider (production)
   tests/               pytest — risk engine + all 3 model providers (mocked network/SDK)
   Dockerfile           backend container image
   requirements.txt     runtime deps · requirements-dev.txt adds pytest
@@ -322,7 +322,7 @@ extra `Dockerrun.aws.json` translation layer.
 ## Third-party components & AI tools used
 
 **Runtime AI models:**
-- AWS Bedrock — **Anthropic Claude Haiku 4.5** (intended production vision + reasoning provider)
+- AWS Bedrock — **Anthropic Claude Haiku 4.5** (production vision + reasoning provider, live on EC2)
 - **Ollama** — locally-hosted `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) open-weight models (dev / demo fallback)
 
 **Major libraries/frameworks:** FastAPI, SQLAlchemy, `psycopg`, `boto3`, `httpx`, `pydantic`/`pydantic-settings`, pytest (backend) · React, Vite (frontend) · PostgreSQL, nginx, Docker/Docker Compose (infra).
