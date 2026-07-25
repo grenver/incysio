@@ -76,16 +76,20 @@ class Checkin(Base):
 
 
 class Note(Base):
-    """A short note tied to a patient. Two kinds, distinguished by `source`:
+    """A short note tied to a patient. Three kinds, distinguished by `source`:
 
     - "nurse" (default): a nurse-authored message TO the patient -- shown on
       the patient's check-in view as "a message from your care team".
+    - "patient": a patient-authored message TO their care team, sent from the
+      "message your care team" box on the check-in view. visible_to_patient
+      is True (a patient sees their own sent messages in the same thread as
+      the nurse's replies) but it's only ever created by the patient-facing
+      endpoint, never editable by the nurse.
     - "ai_concern": deterministically created by the backend (never the LLM
       itself -- see services.py/main.py) when ask_question()'s concern_flag
       comes back true. Forwards the patient's question + the AI's stated
       concern_reason to the nurse. Never shown to the patient
-      (visible_to_patient=False) -- it's a one-way patient-to-nurse signal,
-      the mirror image of the "nurse" kind.
+      (visible_to_patient=False) -- it's a one-way patient-to-nurse signal.
     """
 
     __tablename__ = "notes"
@@ -93,7 +97,7 @@ class Note(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
-    source: Mapped[str] = mapped_column(String(20), nullable=False, default="nurse")  # nurse|ai_concern
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="nurse")  # nurse|patient|ai_concern
     visible_to_patient: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
 

@@ -58,10 +58,19 @@ export default function NurseNotes({ patientId }) {
           {notes.map((n) => (
             <li
               key={n.id}
-              className={n.source === "ai_concern" ? "note-item note-item-concern" : "note-item"}
+              className={`note-item ${
+                n.source === "ai_concern"
+                  ? "note-item-concern"
+                  : n.source === "patient"
+                  ? "note-item-patient"
+                  : "note-item-nurse"
+              }`}
             >
               {n.source === "ai_concern" && (
                 <span className="note-concern-badge">⚠ AI-flagged concern from patient chat</span>
+              )}
+              {n.source === "patient" && (
+                <span className="note-patient-badge">💬 Message from patient</span>
               )}
               <p className="note-text">{n.text}</p>
               <span className="muted small">{fmtWhen(n.created_at)}</span>

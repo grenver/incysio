@@ -95,6 +95,14 @@ export function createNote(patientId, text) {
   });
 }
 
+export function sendPatientMessage(patientId, text) {
+  return request(`/api/patients/${patientId}/notes/patient-message`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+}
+
 export function listAlerts(status) {
   const q = status ? `?status=${status}` : "";
   return request(`/api/alerts${q}`);

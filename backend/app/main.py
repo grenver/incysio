@@ -338,6 +338,25 @@ def create_note(patient_id: int, body: NoteIn, db: Session = Depends(get_db)) ->
     return note
 
 
+@app.post("/api/patients/{patient_id}/notes/patient-message", response_model=NoteOut)
+def create_patient_message(patient_id: int, body: NoteIn, db: Session = Depends(get_db)) -> Note:
+    """Patient-authored message to their care team, from the "message your
+    care team" box on the check-in view. Separate endpoint from the
+    nurse-facing create_note above so source/visible_to_patient can't be
+    spoofed by either caller -- always "patient"/True here."""
+    if not db.get(Patient, patient_id):
+        raise HTTPException(status_code=404, detail="Patient not found")
+    if not body.text.strip():
+        raise HTTPException(status_code=422, detail="Note text cannot be empty")
+    note = Note(
+        patient_id=patient_id, text=body.text.strip(), source="patient", visible_to_patient=True
+    )
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note
+
+
 # ------------------------------------------------------------------ alerts
 @app.get("/api/alerts", response_model=list[AlertOut])
 def list_alerts(status: str | None = None, db: Session = Depends(get_db)) -> list[Alert]:
