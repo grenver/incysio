@@ -108,5 +108,6 @@ class Alert(Base):
     risk_level: Mapped[str] = mapped_column(String(10), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")  # open|acknowledged
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     checkin: Mapped["Checkin"] = relationship(back_populates="alert")

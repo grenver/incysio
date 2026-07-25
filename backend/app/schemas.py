@@ -3,12 +3,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SymptomForm(BaseModel):
-    pain_level: int = 0                       # 0-10
-    fever_c: float | None = None              # measured temperature in Celsius
+    pain_level: int = Field(0, ge=0, le=10)
+    fever_c: float | None = Field(None, ge=25.0, le=45.0)  # measured temperature in Celsius
     discharge_reported: bool = False
     redness_spreading_reported: bool = False
     notes: str = ""
@@ -90,6 +90,7 @@ class AlertOut(BaseModel):
     risk_level: str
     status: str
     created_at: datetime
+    acknowledged_at: datetime | None
 
 
 class AskRequest(BaseModel):

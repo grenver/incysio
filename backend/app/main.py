@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -316,6 +317,7 @@ def acknowledge_alert(alert_id: int, db: Session = Depends(get_db)) -> Alert:
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
     alert.status = "acknowledged"
+    alert.acknowledged_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(alert)
     return alert
