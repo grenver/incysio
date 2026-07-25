@@ -337,20 +337,23 @@ extra `Dockerrun.aws.json` translation layer.
 
 ### Live deployment
 
-- **URL:** http://ec2-3-15-219-113.us-east-2.compute.amazonaws.com
+- **URL:** http://ec2-3-136-233-18.us-east-2.compute.amazonaws.com
   (frontend), API at `/api` (health check: `/api/health`). This is the
   AWS-assigned public DNS name (stable for this instance's lifetime); the
-  raw IP `3.15.219.113` also works but isn't guaranteed stable across a
+  raw IP `3.136.233.18` also works but isn't guaranteed stable across a
   stop/start.
 - **Login:** mock auth only — toggle **Patient** / **Nurse** in the top bar,
   no credentials needed.
 - **Verified end-to-end:** all three containers (db, backend, frontend)
   healthy, instance role `HackathonEC2BedrockRole` confirmed attached via
-  instance metadata, database seeded with 5 sample patients, and a real
-  check-in submitted with a photo confirmed Bedrock inference working from
-  AWS compute (`model_provider: bedrock` in `/api/health`, no local AWS
-  credentials involved).
-- Instance ID `i-02b278775131be34e` in `us-east-2`.
+  instance metadata, database seeded with 7 sample patients, and real
+  check-ins submitted with photos confirmed Bedrock inference working from
+  AWS compute — the reasoning layer returned rich, non-templated AI-authored
+  rationale/patient-message/nurse-summary text (`model_provider: bedrock` in
+  `/api/health`, no local AWS credentials involved).
+- Instance ID `i-0be1514d8e14a3f07` in `us-east-2`. (A prior instance,
+  `i-02b278775131be34e`, from an earlier deployment attempt was terminated
+  to avoid double-billing.)
 
 ## Third-party components & AI tools used
 

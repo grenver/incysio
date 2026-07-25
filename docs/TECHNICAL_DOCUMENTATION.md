@@ -441,23 +441,29 @@ at it via `backend/.env` (see `backend/.env.example`).
   `.env`**. Also requires Bedrock model access for Claude Haiku 4.5 to be
   enabled on the `hackathon-team03` account in `us-east-2`.
 
-**AWS deployment (live):** single EC2 instance (`i-02b278775131be34e`,
-`t3.small`, Ubuntu 22.04) in `us-east-2` (Ohio), account `hackathon-team03`,
+**AWS deployment (live):** single EC2 instance (`i-0be1514d8e14a3f07`,
+`t3.medium`, Ubuntu 22.04) in `us-east-2` (Ohio), account `hackathon-team03`,
 running the full Dockerized stack via `docker compose`. Bootstrap script and
 exact steps are documented in
 [README.md § Deployment](../README.md#deployment) and
-[`deploy/ec2-user-data.sh`](../deploy/ec2-user-data.sh).
+[`deploy/ec2-user-data.sh`](../deploy/ec2-user-data.sh). A prior instance
+(`i-02b278775131be34e`) from an earlier deployment attempt was terminated
+after this one was verified working, to avoid double-billing.
 
-- **URL:** http://ec2-3-15-219-113.us-east-2.compute.amazonaws.com — mock
+- **URL:** http://ec2-3-136-233-18.us-east-2.compute.amazonaws.com — mock
   auth only, no login credentials needed. (AWS-assigned public DNS name;
-  raw IP `3.15.219.113` also works but isn't guaranteed stable across a
+  raw IP `3.136.233.18` also works but isn't guaranteed stable across a
   stop/start — no Elastic IP was allocated since the current IAM policy
   doesn't grant `ec2:AllocateAddress`.)
 - Verified: all three containers healthy, `HackathonEC2BedrockRole` instance
   role confirmed attached (via instance metadata service — the AWS CLI is not
-  installed on the box itself), database seeded with 5 sample patients, and
-  one real check-in with a photo confirmed Bedrock inference working end to
-  end from AWS compute (no local AWS credentials involved).
+  installed on the box itself), database seeded with 7 sample patients, and
+  real check-ins with photos confirmed Bedrock inference working end to end
+  from AWS compute — the reasoning layer's rationale/patient-message/
+  nurse-summary came back as rich, non-templated AI-authored text rather
+  than the mock provider's fixed strings (no local AWS credentials
+  involved). The Incysio rebrand (title, header) is confirmed visible on
+  this live deployment, not just locally.
 
 ## 10. Challenges
 
