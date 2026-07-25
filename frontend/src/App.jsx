@@ -103,7 +103,7 @@ export default function App() {
         <div className="brand">
           <span className="logo">✚</span>
           <div>
-            <div className="brand-name">Post-Op Recovery Assistant</div>
+            <div className="brand-name">Incysio</div>
             <div className="brand-sub">Wound photo monitoring · demo</div>
           </div>
         </div>
