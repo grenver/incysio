@@ -53,6 +53,28 @@ body {
 }
 .role-switch button.active { background: var(--card); color: var(--brand); box-shadow: var(--shadow); }
 
+.notification-bell-wrap { position: relative; }
+.notification-bell {
+  position: relative; border: 1px solid var(--border); background: var(--card);
+  border-radius: 999px; width: 36px; height: 36px; font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.notification-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px;
+  padding: 0 4px; border-radius: 999px; background: var(--high); color: #fff;
+  font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.notification-dropdown {
+  position: absolute; right: 0; top: 44px; width: 300px; max-height: 340px; overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow); padding: 12px; z-index: 20;
+}
+.notification-dropdown-head { font-weight: 700; margin-bottom: 8px; }
+.notification-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.notification-list li { font-size: 13px; line-height: 1.4; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.notification-list li:last-child { border-bottom: none; padding-bottom: 0; }
+.notification-when { display: block; margin-top: 2px; }
+
 /* login screen */
 .login-screen {
   min-height: 100vh; display: flex; flex-direction: column; align-items: center;
@@ -80,13 +102,19 @@ body {
 .a11y-toggle.active { background: var(--brand); border-color: var(--brand); color: #fff; }
 
 /* accessibility mode: larger text + higher contrast, patient view only */
-.a11y-mode { font-size: 18px; }
-.a11y-mode .card { border-width: 2px; border-color: #000; }
-.a11y-mode .muted { color: #333; }
-.a11y-mode .risk-badge { font-size: 15px; padding: 5px 14px; }
+.a11y-mode { font-size: 22px; line-height: 1.6; color: #000; background: #fff; }
+.a11y-mode .card { border-width: 3px; border-color: #000; background: #fff; box-shadow: none; }
+.a11y-mode .muted { color: #000; }
+.a11y-mode h1, .a11y-mode h2, .a11y-mode h3 { color: #000; }
+.a11y-mode label { font-weight: 600; }
+.a11y-mode input, .a11y-mode textarea, .a11y-mode select {
+  font-size: 20px; border-width: 2px; border-color: #000;
+}
+.a11y-mode .risk-badge { font-size: 19px; padding: 8px 18px; border-width: 2px; }
 .a11y-mode .checkin-form button,
 .a11y-mode .chat-form button,
-.a11y-mode button[type="submit"] { font-size: 17px; padding: 14px; }
+.a11y-mode button[type="submit"] { font-size: 21px; padding: 16px; font-weight: 700; }
+.a11y-mode a { color: #00308f; text-decoration: underline; }
 
 .card {
   background: var(--card);
@@ -104,6 +132,7 @@ body {
 .strong, .strong td { font-weight: 600; }
 .day-counter { font-weight: 600; color: var(--brand); }
 .error { color: var(--high); font-weight: 600; }
+.field-error { display: block; color: var(--high); font-size: 13px; font-weight: 600; margin-top: 4px; }
 
 /* form */
 .checkin-form { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
@@ -117,7 +146,16 @@ body {
   border-radius: 8px; font-weight: 700; font-size: 15px; cursor: pointer;
 }
 .checkin-form button:disabled { opacity: 0.6; cursor: default; }
-.preview { max-width: 220px; width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+.preview { max-width: 220px; width: 100%; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.preview-wrap { position: relative; display: inline-block; }
+.preview-clear {
+  position: absolute; top: 6px; right: 6px;
+  width: 26px; height: 26px; border-radius: 50%;
+  border: none; background: rgba(0, 0, 0, 0.65); color: #fff;
+  font-size: 14px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.preview-clear:hover { background: rgba(0, 0, 0, 0.85); }
 
 /* risk badge */
 .risk-badge {
@@ -299,6 +337,10 @@ body {
 
 .note-item-concern { background: #fffbeb; border: 1px solid var(--medium); }
 .note-concern-badge { display: block; font-size: 11px; font-weight: 700; color: #92400e; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+.note-item-patient { background: #eff6ff; border: 1px solid #bfdbfe; }
+.note-patient-badge { display: block; font-size: 11px; font-weight: 700; color: #1e40af; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+.note-author { display: block; font-weight: 600; margin-bottom: 2px; }
+.care-team-thread { margin-bottom: 14px; }
 
 .care-team-note {
   margin-bottom: 18px; padding: 14px 16px; border-radius: 10px;

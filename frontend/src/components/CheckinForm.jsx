@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { submitCheckin } from "../api";
 import RiskGauge from "./RiskGauge";
 import WatchlistTags from "./WatchlistTags";
 import Toast from "./Toast";
 import AskChatBox from "./AskChatBox";
 import LatestNote from "./LatestNote";
+import CareTeamMessageBox from "./CareTeamMessageBox";
 import CareTeamReviewed from "./CareTeamReviewed";
 import CareTeamRoster from "./CareTeamRoster";
 import DischargeInfo from "./DischargeInfo";
@@ -17,6 +18,8 @@ export default function CheckinForm({ patient }) {
   const [feverC, setFeverC] = useState("");
   const [discharge, setDischarge] = useState(false);
   const [spreading, setSpreading] = useState(false);
+  const [warmth, setWarmth] = useState(false);
+  const [foulOdor, setFoulOdor] = useState(false);
   const [notes, setNotes] = useState("");
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -24,6 +27,7 @@ export default function CheckinForm({ patient }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
+  const fileInputRef = useRef(null);
 
   function onPhoto(e) {
     const f = e.target.files?.[0] || null;
@@ -31,10 +35,22 @@ export default function CheckinForm({ patient }) {
     setPreview(f ? URL.createObjectURL(f) : null);
   }
 
+  function onClearPhoto() {
+    setPhoto(null);
+    setPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
   async function onSubmit(e) {
     e.preventDefault();
-    setBusy(true);
     setError(null);
+
+    if (feverC !== "" && (Number(feverC) < 25 || Number(feverC) > 45)) {
+      setError("Temperature must be between 25°C and 45°C.");
+      return;
+    }
+
+    setBusy(true);
     setResult(null);
     try {
       const symptoms = {
@@ -42,6 +58,8 @@ export default function CheckinForm({ patient }) {
         fever_c: feverC === "" ? null : Number(feverC),
         discharge_reported: discharge,
         redness_spreading_reported: spreading,
+        warmth_reported: warmth,
+        foul_odor_reported: foulOdor,
         notes,
       };
       const res = await submitCheckin(patient.id, symptoms, photo);
@@ -75,6 +93,7 @@ export default function CheckinForm({ patient }) {
           Photo of your incision
           <div className="photo-dropzone">
             <input
+              ref={fileInputRef}
               type="file"
               accept="image/*"
               capture="environment"
@@ -86,7 +105,19 @@ export default function CheckinForm({ patient }) {
             </span>
           </div>
         </label>
-        {preview && <img className="preview" src={preview} alt="incision preview" />}
+        {preview && (
+          <div className="preview-wrap">
+            <img className="preview" src={preview} alt="incision preview" />
+            <button
+              type="button"
+              className="preview-clear"
+              aria-label="Remove selected photo"
+              onClick={onClearPhoto}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         <label>
           {SYMPTOM_ICONS.pain} Pain level: <strong>{pain}/10</strong>
@@ -104,10 +135,15 @@ export default function CheckinForm({ patient }) {
           <input
             type="number"
             step="0.1"
+            min="25"
+            max="45"
             placeholder="e.g. 37.2"
             value={feverC}
             onChange={(e) => setFeverC(e.target.value)}
           />
+          {feverC !== "" && (Number(feverC) < 25 || Number(feverC) > 45) && (
+            <span className="field-error">Enter a value between 25°C and 45°C.</span>
+          )}
         </label>
 
         <label className="checkbox">
@@ -126,6 +162,24 @@ export default function CheckinForm({ patient }) {
             onChange={(e) => setSpreading(e.target.checked)}
           />
           {SYMPTOM_ICONS.redness} The redness seems to be spreading
+        </label>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={warmth}
+            onChange={(e) => setWarmth(e.target.checked)}
+          />
+          {SYMPTOM_ICONS.warmth} The area around my incision feels warm
+        </label>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={foulOdor}
+            onChange={(e) => setFoulOdor(e.target.checked)}
+          />
+          {SYMPTOM_ICONS.odor} The discharge has a foul smell
         </label>
 
         <label>
@@ -167,6 +221,7 @@ export default function CheckinForm({ patient }) {
       <Toast message={toast} onDone={() => setToast(null)} />
     </div>
     <AskChatBox patientId={patient.id} />
+    <CareTeamMessageBox patientId={patient.id} />
     <CareTeamRoster />
     </>
   );
