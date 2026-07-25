@@ -103,3 +103,9 @@ export function listAlerts(status) {
 export function acknowledgeAlert(id) {
   return request(`/api/alerts/${id}/acknowledge`, { method: "POST" });
 }
+
+// AI-drafted SOAP-style note for a nurse to review before handing to the
+// attending doctor -- reuses the patient's latest check-in, no new subsystem.
+export function getClinicianNote(patientId) {
+  return request(`/api/patients/${patientId}/clinician-note`, { method: "POST" });
+}

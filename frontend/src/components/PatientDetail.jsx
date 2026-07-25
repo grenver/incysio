@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { getCheckins, listAlerts, acknowledgeAlert, getFollowup } from "../api";
+import { getCheckins, listAlerts, acknowledgeAlert, getFollowup, getClinicianNote } from "../api";
+import { splitDegradeNotice } from "../aiDegrade";
 import RiskBadge from "./RiskBadge";
 import RiskGauge from "./RiskGauge";
 import RiskLevelsInfo from "./RiskLevelsInfo";
@@ -33,6 +34,9 @@ export default function PatientDetail({ patient, onBack }) {
   const [openAlert, setOpenAlert] = useState(null);
   const [acking, setAcking] = useState(false);
   const [followup, setFollowup] = useState(null);
+  const [clinicianNote, setClinicianNote] = useState(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteError, setNoteError] = useState(null);
 
   function refreshAlerts(latestCheckinId) {
     listAlerts("open")
@@ -74,6 +78,19 @@ export default function PatientDetail({ patient, onBack }) {
     }
   }
 
+  async function onDraftNote() {
+    setNoteBusy(true);
+    setNoteError(null);
+    try {
+      const res = await getClinicianNote(patient.id);
+      setClinicianNote(res.note);
+    } catch (err) {
+      setNoteError(err.message || "Could not draft a note");
+    } finally {
+      setNoteBusy(false);
+    }
+  }
+
   const latest = checkins[checkins.length - 1];
   const dayOne = checkins[0];
 
@@ -99,7 +116,12 @@ export default function PatientDetail({ patient, onBack }) {
             )}
           </div>
           {latest && (
-            <RiskGauge level={latest.risk_level} score={latest.risk_score} />
+            <div className="risk-gauge-wrap">
+              <RiskGauge level={latest.risk_level} score={latest.risk_score} />
+              <span className="rule-engine-tag" title="The low/medium/high decision is made by a deterministic rule engine, not the LLM.">
+                ⚙ Rule-engine decision
+              </span>
+            </div>
           )}
         </div>
 
@@ -137,11 +159,51 @@ export default function PatientDetail({ patient, onBack }) {
           <div className={`result result-${latest.risk_level}`}>
             <div className="result-head">
               <span>Latest AI assessment</span>
+              <span className="ai-generated-tag">✨ AI-generated</span>
             </div>
             <p className="nurse-summary">{latest.nurse_summary}</p>
-            <p className="muted small">
-              <strong>Rationale:</strong> {latest.rationale}
-            </p>
+            {(() => {
+              const { notice, rest } = splitDegradeNotice(latest.rationale);
+              return (
+                <>
+                  {notice && <span className="degrade-badge">⚠ {notice}</span>}
+                  <p className="muted small">
+                    <strong>Rationale:</strong> {rest}
+                  </p>
+                </>
+              );
+            })()}
+            {typeof latest.vision_output?.confidence === "number" && (
+              <div className="confidence-meter" title="Vision model's confidence in its own read of this photo">
+                <span className="muted small">Vision confidence</span>
+                <div className="confidence-track">
+                  <div
+                    className="confidence-fill"
+                    style={{ width: `${Math.round(latest.vision_output.confidence * 100)}%` }}
+                  />
+                </div>
+                <span className="muted small">{Math.round(latest.vision_output.confidence * 100)}%</span>
+              </div>
+            )}
+            <div className="clinician-note-block">
+              <button type="button" className="secondary" onClick={onDraftNote} disabled={noteBusy}>
+                {noteBusy ? "Drafting…" : "📝 Draft clinician note (AI)"}
+              </button>
+              {noteError && <p className="error small">{noteError}</p>}
+              {clinicianNote && (() => {
+                const { notice, rest } = splitDegradeNotice(clinicianNote);
+                return (
+                  <div className="clinician-note-draft">
+                    <div className="result-head">
+                      <span>AI-drafted referral note — review before sending</span>
+                      <span className="ai-generated-tag">✨ AI-generated</span>
+                    </div>
+                    {notice && <span className="degrade-badge">⚠ {notice}</span>}
+                    <pre className="clinician-note-text">{rest}</pre>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         )}
       </div>
@@ -163,6 +225,14 @@ export default function PatientDetail({ patient, onBack }) {
                 <span className="muted small">{fmtDate(c.created_at)}</span>
                 <RiskBadge level={c.risk_level} score={c.risk_score} />
               </div>
+              {typeof c.vision_output?.confidence === "number" && (
+                <span
+                  className="timeline-confidence"
+                  title={`Vision model confidence: ${Math.round(c.vision_output.confidence * 100)}%`}
+                >
+                  🔎 {Math.round(c.vision_output.confidence * 100)}%
+                </span>
+              )}
               <div className="timeline-tags">
                 <span className="tag">{SYMPTOM_ICONS.redness} redness: {c.vision_output.redness}</span>
                 {c.vision_output.discharge !== "none" && (
