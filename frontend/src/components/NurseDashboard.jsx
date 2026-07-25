@@ -50,24 +50,29 @@ export default function NurseDashboard() {
 
   function refresh() {
     setLoading(true);
-    listPatients().then((p) => {
-      setPatients(p);
-      setLoading(false);
-      // Trend: compare the last two check-ins' risk_score per patient.
-      // Small enough patient count that fetching each one's history
-      // client-side is fine -- no new backend endpoint needed.
-      Promise.all(
-        p.map((patient) =>
-          getCheckins(patient.id).then((checkins) => {
-            if (checkins.length < 2) return [patient.id, null];
-            const prev = checkins[checkins.length - 2].risk_score;
-            const latest = checkins[checkins.length - 1].risk_score;
-            const direction = latest > prev ? "up" : latest < prev ? "down" : "flat";
-            return [patient.id, direction];
-          })
-        )
-      ).then((entries) => setTrends(Object.fromEntries(entries)));
-    });
+    listPatients()
+      .then((p) => {
+        setPatients(p);
+        setLoading(false);
+        // Trend: compare the last two check-ins' risk_score per patient.
+        // Small enough patient count that fetching each one's history
+        // client-side is fine -- no new backend endpoint needed.
+        Promise.all(
+          p.map((patient) =>
+            getCheckins(patient.id)
+              .then((checkins) => {
+                if (checkins.length < 2) return [patient.id, null];
+                const prev = checkins[checkins.length - 2].risk_score;
+                const latest = checkins[checkins.length - 1].risk_score;
+                const direction = latest > prev ? "up" : latest < prev ? "down" : "flat";
+                return [patient.id, direction];
+              })
+              // One patient's history failing shouldn't blank out every trend arrow.
+              .catch(() => [patient.id, null])
+          )
+        ).then((entries) => setTrends(Object.fromEntries(entries)));
+      })
+      .catch(() => setLoading(false));
   }
 
   useEffect(refresh, []);

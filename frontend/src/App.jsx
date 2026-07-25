@@ -22,11 +22,13 @@ export default function App() {
   const [a11yMode, setA11yMode] = useState(false); // larger text + high contrast, patient view only
 
   useEffect(() => {
-    listPatients().then((p) => {
-      setPatients(p);
-      if (p.length) setPatientId(p[p.length - 1].id);
-      setPatientsLoading(false);
-    });
+    listPatients()
+      .then((p) => {
+        setPatients(p);
+        if (p.length) setPatientId(p[p.length - 1].id);
+        setPatientsLoading(false);
+      })
+      .catch(() => setPatientsLoading(false));
   }, []);
 
   const activePatient = patients.find((p) => p.id === Number(patientId));

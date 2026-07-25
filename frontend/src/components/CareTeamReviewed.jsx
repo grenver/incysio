@@ -19,17 +19,21 @@ export default function CareTeamReviewed({ patientId }) {
 
   useEffect(() => {
     let cancelled = false;
-    getCheckins(patientId).then((checkins) => {
-      const latest = checkins[checkins.length - 1];
-      if (!latest) return;
-      listAlerts("acknowledged").then((alerts) => {
-        if (cancelled) return;
-        const mine = alerts.find(
-          (a) => a.patient_id === patientId && a.checkin_id === latest.id
-        );
-        setReviewedAlert(mine || null);
-      });
-    });
+    getCheckins(patientId)
+      .then((checkins) => {
+        const latest = checkins[checkins.length - 1];
+        if (!latest) return;
+        listAlerts("acknowledged")
+          .then((alerts) => {
+            if (cancelled) return;
+            const mine = alerts.find(
+              (a) => a.patient_id === patientId && a.checkin_id === latest.id
+            );
+            setReviewedAlert(mine || null);
+          })
+          .catch(() => setReviewedAlert(null));
+      })
+      .catch(() => setReviewedAlert(null));
     return () => {
       cancelled = true;
     };

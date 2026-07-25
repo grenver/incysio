@@ -35,23 +35,32 @@ export default function PatientDetail({ patient, onBack }) {
   const [followup, setFollowup] = useState(null);
 
   function refreshAlerts(latestCheckinId) {
-    listAlerts("open").then((alerts) => {
-      const mine = alerts.find(
-        (a) => a.patient_id === patient.id && a.checkin_id === latestCheckinId
-      );
-      setOpenAlert(mine || null);
-    });
+    listAlerts("open")
+      .then((alerts) => {
+        const mine = alerts.find(
+          (a) => a.patient_id === patient.id && a.checkin_id === latestCheckinId
+        );
+        setOpenAlert(mine || null);
+      })
+      .catch(() => setOpenAlert(null));
   }
 
   useEffect(() => {
     setLoading(true);
-    getCheckins(patient.id).then((c) => {
-      setCheckins(c);
-      setLoading(false);
-      const latestCheckin = c[c.length - 1];
-      if (latestCheckin) refreshAlerts(latestCheckin.id);
-    });
-    getFollowup(patient.id).then(setFollowup);
+    getCheckins(patient.id)
+      .then((c) => {
+        setCheckins(c);
+        setLoading(false);
+        const latestCheckin = c[c.length - 1];
+        if (latestCheckin) refreshAlerts(latestCheckin.id);
+      })
+      .catch(() => {
+        setCheckins([]);
+        setLoading(false);
+      });
+    getFollowup(patient.id)
+      .then(setFollowup)
+      .catch(() => setFollowup(null));
   }, [patient.id]);
 
   async function onAcknowledge() {

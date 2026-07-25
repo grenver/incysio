@@ -19,8 +19,12 @@ export default function DischargeInfo({ patientId }) {
   const [followup, setFollowup] = useState(null);
 
   useEffect(() => {
-    getPatient(patientId).then(setPatient);
-    getFollowup(patientId).then(setFollowup);
+    getPatient(patientId)
+      .then(setPatient)
+      .catch(() => setPatient(null));
+    getFollowup(patientId)
+      .then(setFollowup)
+      .catch(() => setFollowup(null));
   }, [patientId]);
 
   if (!patient) return null;

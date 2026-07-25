@@ -16,7 +16,9 @@ export default function NurseNotes({ patientId }) {
   const [busy, setBusy] = useState(false);
 
   function refresh() {
-    listNotes(patientId).then(setNotes);
+    listNotes(patientId)
+      .then(setNotes)
+      .catch(() => setNotes([]));
   }
 
   useEffect(refresh, [patientId]);

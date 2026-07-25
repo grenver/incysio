@@ -16,7 +16,9 @@ export default function LatestNote({ patientId }) {
   useEffect(() => {
     // Only nurse-authored, patient-facing notes -- never an ai_concern note
     // forwarded about this same patient's own question.
-    listNotes(patientId, true).then((notes) => setNote(notes[0] || null));
+    listNotes(patientId, true)
+      .then((notes) => setNote(notes[0] || null))
+      .catch(() => setNote(null));
   }, [patientId]);
 
   if (!note) return null;

@@ -1,76 +1,92 @@
 // Thin API client. All calls are same-origin relative (Vite proxies to :8000).
 
-export async function getHealth() {
-  const r = await fetch("/api/health");
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+// Every call goes through here so a non-OK response always throws instead of
+// silently returning the error body as if it were data. Without this, a 404
+// like {"detail": "Patient not found"} flows into component state where an
+// array is expected -- notes.length is undefined, the code falls into
+// notes.map(), and .map() on a plain object throws a TypeError that unmounts
+// the whole React tree (no error boundary exists). The realistic trigger is a
+// re-seed: `python -m app.seed` recreates every patient with new IDs, so any
+// tab still holding an old patient ID starts 404ing on its next fetch.
+async function request(path, options) {
+  const r = await fetch(path, options);
+  if (!r.ok) {
+    let detail = "";
+    try {
+      const body = await r.json();
+      detail = body?.detail ?? "";
+    } catch {
+      // Non-JSON error body (nginx 502, gateway timeout) -- fall back to status.
+    }
+    throw new ApiError(detail || `${r.status} ${r.statusText}`, r.status);
+  }
   return r.json();
 }
 
-export async function listPatients() {
-  const r = await fetch("/api/patients");
-  return r.json();
+export function getHealth() {
+  return request("/api/health");
 }
 
-export async function getPatient(id) {
-  const r = await fetch(`/api/patients/${id}`);
-  if (!r.ok) throw new Error("patient not found");
-  return r.json();
+export function listPatients() {
+  return request("/api/patients");
 }
 
-export async function getCheckins(patientId) {
-  const r = await fetch(`/api/patients/${patientId}/checkins`);
-  return r.json();
+export function getPatient(id) {
+  return request(`/api/patients/${id}`);
 }
 
-export async function submitCheckin(patientId, symptoms, photoFile) {
+export function getCheckins(patientId) {
+  return request(`/api/patients/${patientId}/checkins`);
+}
+
+export function submitCheckin(patientId, symptoms, photoFile) {
   const form = new FormData();
   form.append("symptoms", JSON.stringify(symptoms));
   if (photoFile) form.append("photo", photoFile);
-  const r = await fetch(`/api/patients/${patientId}/checkins`, {
+  return request(`/api/patients/${patientId}/checkins`, {
     method: "POST",
     body: form,
   });
-  if (!r.ok) throw new Error("check-in failed");
-  return r.json();
 }
 
-export async function askQuestion(patientId, question) {
-  const r = await fetch(`/api/patients/${patientId}/ask`, {
+export function askQuestion(patientId, question) {
+  return request(`/api/patients/${patientId}/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
   });
-  if (!r.ok) throw new Error("ask failed");
-  return r.json();
 }
 
-export async function listNotes(patientId, visibleToPatient) {
+export function listNotes(patientId, visibleToPatient) {
   const q = typeof visibleToPatient === "boolean" ? `?visible_to_patient=${visibleToPatient}` : "";
-  const r = await fetch(`/api/patients/${patientId}/notes${q}`);
-  return r.json();
+  return request(`/api/patients/${patientId}/notes${q}`);
 }
 
-export async function getFollowup(patientId) {
-  const r = await fetch(`/api/patients/${patientId}/followup`);
-  return r.json();
+export function getFollowup(patientId) {
+  return request(`/api/patients/${patientId}/followup`);
 }
 
-export async function createNote(patientId, text) {
-  const r = await fetch(`/api/patients/${patientId}/notes`, {
+export function createNote(patientId, text) {
+  return request(`/api/patients/${patientId}/notes`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
   });
-  if (!r.ok) throw new Error("note failed");
-  return r.json();
 }
 
-export async function listAlerts(status) {
+export function listAlerts(status) {
   const q = status ? `?status=${status}` : "";
-  const r = await fetch(`/api/alerts${q}`);
-  return r.json();
+  return request(`/api/alerts${q}`);
 }
 
-export async function acknowledgeAlert(id) {
-  const r = await fetch(`/api/alerts/${id}/acknowledge`, { method: "POST" });
-  return r.json();
+export function acknowledgeAlert(id) {
+  return request(`/api/alerts/${id}/acknowledge`, { method: "POST" });
 }

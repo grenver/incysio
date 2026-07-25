@@ -11,7 +11,10 @@ export default function ErBanner({ patientId }) {
   const [erRecommended, setErRecommended] = useState(false);
 
   useEffect(() => {
-    getFollowup(patientId).then((f) => setErRecommended(f.er_recommended));
+    getFollowup(patientId)
+      .then((f) => setErRecommended(f.er_recommended))
+      // Fail closed: never show an unverified "seek care now" banner.
+      .catch(() => setErRecommended(false));
   }, [patientId]);
 
   if (!erRecommended) return null;
