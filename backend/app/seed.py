@@ -257,6 +257,63 @@ _SCENARIOS: list[dict] = [
              {"pain_level": 3, "fever_c": 37.0}),
         ],
     },
+    {
+        "name": "David Nakamura",
+        "procedure": "Open reduction internal fixation (ankle fracture)",
+        "days_ago": 5,
+        "discharge_instructions": (
+            "Keep your leg elevated above heart level as much as possible for the "
+            "first week to control swelling. Non-weight-bearing on the surgical "
+            "leg -- use crutches at all times until cleared. Keep the splint/cast "
+            "dry. Some swelling and bruising of the toes is normal; call if toes "
+            "become cold, numb, or turn blue/dusky."
+        ),
+        "next_appointment_days": 14,
+        "medications": [
+            ("Enoxaparin (Lovenox)", "40 mg subcutaneous injection", "8:00 AM"),
+            ("Oxycodone", "5 mg as needed", "8:00 AM"),
+            ("Docusate sodium (stool softener)", "100 mg", "8:00 PM"),
+        ],
+        # Severe swelling only, everything else clean -- isolated-finding
+        # variety for the annotation diagram (swelling-dominant case).
+        "timeline": [
+            (VisionFindings(redness="none", swelling="severe", confidence=0.89,
+                            observations="Marked swelling around fixation site, no redness or drainage."),
+             {"pain_level": 6, "fever_c": 37.0}),
+            (VisionFindings(redness="mild", swelling="moderate", confidence=0.9,
+                            observations="Swelling improving, mild expected redness at pin sites."),
+             {"pain_level": 4, "fever_c": 36.9}),
+        ],
+    },
+    {
+        "name": "Grace Adeyemi",
+        "procedure": "Gallbladder removal (laparoscopic cholecystectomy)",
+        "days_ago": 3,
+        "discharge_instructions": (
+            "You may shower 24 hours after surgery. Avoid heavy lifting (more than "
+            "10 lbs) for 1 week. A low-fat diet for the first few days can help "
+            "with digestion. Mild shoulder pain from the surgical gas is normal "
+            "and improves with walking. Call if you develop yellowing of the skin "
+            "or eyes, persistent nausea/vomiting, or fever."
+        ),
+        "next_appointment_days": 10,
+        "medications": [
+            ("Acetaminophen", "650 mg", "8:00 AM"),
+            ("Acetaminophen", "650 mg", "8:00 PM"),
+            ("Ondansetron", "4 mg as needed for nausea", "12:00 PM"),
+        ],
+        # Redness spreading + swelling but discharge stays "none" -- exercises
+        # the force_medium redness_spreading path without any discharge
+        # finding at all, another combination not covered by existing patients.
+        "timeline": [
+            (VisionFindings(redness="mild", swelling="mild", confidence=0.87,
+                            observations="Four small laparoscopic port-site incisions, healing normally."),
+             {"pain_level": 3, "fever_c": 37.0}),
+            (VisionFindings(redness="moderate", redness_spreading=True, swelling="mild", confidence=0.82,
+                            observations="Redness extending beyond one port site, no drainage."),
+             {"pain_level": 5, "fever_c": 37.3, "redness_spreading_reported": True}),
+        ],
+    },
 ]
 
 
