@@ -15,6 +15,8 @@ export const SYMPTOM_ICONS = {
   "wound separation": "⚠️",
   "wound edge separation": "⚠️",
   clot: "🩸",
+  warmth: "♨️",
+  odor: "🤢",
 };
 
 // Best-effort keyword match against the icon map, for free-text watchlist

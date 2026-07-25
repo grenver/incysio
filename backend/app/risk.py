@@ -26,6 +26,15 @@ Hard amber flags (force >= MEDIUM):
   - Fever 38.0-38.4 C
   - Pain level >= 7 / 10
   - Any serous discharge + moderate-or-worse redness
+  - Foul-smelling discharge reported (classic sign of anaerobic/necrotic
+    infection -- treated as a stronger signal than generic discharge_reported,
+    but patient-reported rather than photo-confirmed, so it forces MEDIUM
+    rather than HIGH the way vision-confirmed purulent discharge does)
+
+Modest, non-forcing signals:
+  - Warmth reported around the incision (real but nonspecific -- some warmth
+    is normal early post-op, so it adds points without independently
+    escalating the level)
 
 Low-confidence guard:
   - If vision confidence < 0.45 AND computed level is "low", bump to "medium"
@@ -114,6 +123,15 @@ def score_risk(vision: VisionFindings, symptoms: dict) -> tuple[RiskLevel, int, 
     if symptoms.get("discharge_reported"):
         score += 8
         flags.append("patient reports discharge")
+
+    if symptoms.get("warmth_reported"):
+        score += 8
+        flags.append("patient reports warmth around incision")
+
+    if symptoms.get("foul_odor_reported"):
+        score += 20
+        flags.append("patient reports foul-smelling discharge")
+        force_medium = True
 
     score = max(0, min(100, score))
 

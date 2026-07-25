@@ -113,6 +113,36 @@ def test_serous_discharge_with_mild_redness_does_not_force_medium():
     assert not any("serous discharge with significant redness" in f for f in flags)
 
 
+# --- Warmth / foul-odor patient-reported symptoms -----------------------------
+
+def test_warmth_reported_adds_modest_points_no_force():
+    level, score, flags = score_risk(_vision(), {"warmth_reported": True})
+    assert level == "low"
+    assert score == 8
+    assert any("warmth" in f for f in flags)
+
+
+def test_foul_odor_reported_forces_medium():
+    level, score, flags = score_risk(_vision(), {"foul_odor_reported": True})
+    assert level == "medium"
+    assert score >= 30
+    assert any("foul-smelling" in f for f in flags)
+
+
+def test_foul_odor_does_not_force_high_alone():
+    level, _, _ = score_risk(_vision(), {"foul_odor_reported": True})
+    assert level != "high"
+
+
+def test_foul_odor_combines_with_other_signals():
+    level, score, flags = score_risk(
+        _vision(redness="moderate"), {"foul_odor_reported": True, "pain_level": 5}
+    )
+    assert level in ("medium", "high")
+    assert any("foul-smelling" in f for f in flags)
+    _assert_score_level_agree(level, score)
+
+
 # --- Low-confidence guard -----------------------------------------------------
 
 def test_low_confidence_bumps_low_to_medium():

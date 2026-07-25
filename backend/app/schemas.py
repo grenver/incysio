@@ -11,6 +11,8 @@ class SymptomForm(BaseModel):
     fever_c: float | None = Field(None, ge=25.0, le=45.0)  # measured temperature in Celsius
     discharge_reported: bool = False
     redness_spreading_reported: bool = False
+    warmth_reported: bool = False
+    foul_odor_reported: bool = False
     notes: str = ""
 
 
