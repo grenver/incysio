@@ -46,7 +46,7 @@ Rule-engine decision"** — so a judge can tell which is which without asking.
 
 | Provider | Models | Role | Status |
 |---|---|---|---|
-| `bedrock` | Claude Haiku 4.5 (multimodal — both layers) | **production / deployed** | ✅ live on EC2, verified end to end |
+| `bedrock` | Claude Haiku 4.5 (multimodal — both layers) | **production / deployed** | ✅ verified live on EC2 during the hackathon, end to end |
 | `ollama` | `qwen2.5vl:7b` vision, `qwen3:8b` reasoning | local dev + live-demo fallback | ✅ implemented, tested |
 | `mock` | none — deterministic stub | committed default; every provider's failure-fallback target | ✅ |
 
@@ -56,13 +56,13 @@ external dependencies. The **deployed EC2 instance runs `bedrock`**, set by
 
 ## Deployment
 
-Live at `http://ec2-3-15-219-113.us-east-2.compute.amazonaws.com`
-(instance `i-02b278775131be34e`, `us-east-2`). Mock auth — Patient/Nurse toggle,
-no credentials. Bedrock is reached via the `HackathonEC2BedrockRole` instance
-role, so **no static AWS keys exist anywhere in the repo or on the box**.
-
-No Elastic IP — the team IAM policy lacks `ec2:AllocateAddress`, so the public
-DNS name is stable for the instance's lifetime but not across a stop/start.
+Deployed and verified live during the hackathon at a single EC2 instance in
+`us-east-2` (`i-0be1514d8e14a3f07`; a prior attempt, `i-02b278775131be34e`,
+was also used). Mock auth — Patient/Nurse toggle, no credentials. Bedrock
+was reached via the `HackathonEC2BedrockRole` instance role, so **no static
+AWS keys ever existed anywhere in the repo or on the box**. Both instances
+were terminated post-event to stop cost accrual; see
+[README.md § Deployment](../README.md#deployment) to redeploy.
 
 ## How AI (Claude Code) assisted us *building* it
 

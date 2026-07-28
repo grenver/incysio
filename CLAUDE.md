@@ -63,8 +63,7 @@ This is what lets `MODEL_PROVIDER` switch between `mock` / `ollama` / `bedrock` 
 - **Backend:** FastAPI (or Node/Express)
 - **Database:** Postgres — tables: `patients`, `checkins` (photo_url, symptoms, vision_output JSON, risk_score, ai_summary, timestamp), `alerts`
 - **Storage:** wound photos on a local `uploads/` Docker volume on the instance; S3 is a documented future enhancement, not built
-- **Deployment: live.** Single EC2 instance (`i-0be1514d8e14a3f07`, `us-east-2`) running the Dockerized stack via `docker compose`, chosen over Elastic Beanstalk's multi-container platform for simplicity given the time box. URL: `http://ec2-3-136-233-18.us-east-2.compute.amazonaws.com` (mock auth — Patient/Nurse toggle, no credentials). Running `MODEL_PROVIDER=bedrock` against live Claude Haiku 4.5 via the `HackathonEC2BedrockRole` instance role — no static AWS keys. See `deploy/ec2-user-data.sh` and README § Deployment. (A prior instance, `i-02b278775131be34e`, was terminated after this one was verified working.)
-  - **No Elastic IP** (team IAM policy lacks `ec2:AllocateAddress`), so the public DNS name is stable for the instance's lifetime but **not across a stop/start** — do not stop this instance before the demo.
+- **Deployment: deployed and verified during the hackathon, since taken down.** Single EC2 instance (`i-0be1514d8e14a3f07`, `us-east-2`) ran the Dockerized stack via `docker compose`, chosen over Elastic Beanstalk's multi-container platform for simplicity given the time box, with `MODEL_PROVIDER=bedrock` against live Claude Haiku 4.5 via the `HackathonEC2BedrockRole` instance role — no static AWS keys. See `deploy/ec2-user-data.sh` and README § Deployment for the redeploy steps. Both this instance and a prior attempt (`i-02b278775131be34e`) were terminated post-event to stop cost accrual on the organizer-provided account; no public URL is currently live.
 
 ## MVP scope (given ~1.5 dev days)
 

@@ -6,9 +6,10 @@
 > overview, system architecture, tech stack, AI architecture, database design,
 > APIs, deployment guide, challenges, future enhancements — per the participant
 > guide). Content is pulled from [README.md](../README.md) and
-> [CLAUDE.md](../CLAUDE.md) and restructured into these sections. Deployment
-> URL and access details are filled in (§9) and the app is live. Remaining
-> `TODO` markers are optional colour — screenshots and post-demo Q&A notes.
+> [CLAUDE.md](../CLAUDE.md) and restructured into these sections. The app was
+> deployed live to AWS during the hackathon (verified end to end — see §9)
+> and has since been taken down post-event to stop cost; the deployment
+> history and how to redeploy it are documented below.
 
 ---
 
@@ -441,29 +442,27 @@ at it via `backend/.env` (see `backend/.env.example`).
   `.env`**. Also requires Bedrock model access for Claude Haiku 4.5 to be
   enabled on the `hackathon-team03` account in `us-east-2`.
 
-**AWS deployment (live):** single EC2 instance (`i-0be1514d8e14a3f07`,
-`t3.medium`, Ubuntu 22.04) in `us-east-2` (Ohio), account `hackathon-team03`,
-running the full Dockerized stack via `docker compose`. Bootstrap script and
-exact steps are documented in
+**AWS deployment (deployed and verified during the hackathon; taken down
+post-event):** single EC2 instance (`i-0be1514d8e14a3f07`, `t3.medium`,
+Ubuntu 22.04) in `us-east-2` (Ohio), account `hackathon-team03`, running the
+full Dockerized stack via `docker compose`. Bootstrap script and exact steps
+to redeploy are documented in
 [README.md § Deployment](../README.md#deployment) and
-[`deploy/ec2-user-data.sh`](../deploy/ec2-user-data.sh). A prior instance
-(`i-02b278775131be34e`) from an earlier deployment attempt was terminated
-after this one was verified working, to avoid double-billing.
+[`deploy/ec2-user-data.sh`](../deploy/ec2-user-data.sh). Both this instance
+and a prior attempt (`i-02b278775131be34e`) were terminated after judging
+concluded, to stop cost accrual on the organizer-provided account — the app
+is not currently running at any public URL, but can be redeployed in
+minutes following the same steps.
 
-- **URL:** http://ec2-3-136-233-18.us-east-2.compute.amazonaws.com — mock
-  auth only, no login credentials needed. (AWS-assigned public DNS name;
-  raw IP `3.136.233.18` also works but isn't guaranteed stable across a
-  stop/start — no Elastic IP was allocated since the current IAM policy
-  doesn't grant `ec2:AllocateAddress`.)
-- Verified: all three containers healthy, `HackathonEC2BedrockRole` instance
-  role confirmed attached (via instance metadata service — the AWS CLI is not
-  installed on the box itself), database seeded with 7 sample patients, and
-  real check-ins with photos confirmed Bedrock inference working end to end
-  from AWS compute — the reasoning layer's rationale/patient-message/
-  nurse-summary came back as rich, non-templated AI-authored text rather
-  than the mock provider's fixed strings (no local AWS credentials
-  involved). The Incysio rebrand (title, header) is confirmed visible on
-  this live deployment, not just locally.
+- **Verified while live:** all three containers healthy,
+  `HackathonEC2BedrockRole` instance role confirmed attached (via instance
+  metadata service — the AWS CLI is not installed on the box itself),
+  database seeded with 7 sample patients, and real check-ins with photos
+  confirmed Bedrock inference working end to end from AWS compute — the
+  reasoning layer's rationale/patient-message/nurse-summary came back as
+  rich, non-templated AI-authored text rather than the mock provider's fixed
+  strings (no local AWS credentials involved). The Incysio rebrand (title,
+  header) was confirmed visible on that live deployment, not just locally.
 
 ## 10. Challenges
 
@@ -478,9 +477,9 @@ after this one was verified working, to avoid double-billing.
   remaining blocker precisely: every `InvokeModel` call failed with
 
   ```
-  AccessDeniedException: User: arn:aws:iam::397753625517:user/hackathon-team03
+  AccessDeniedException: User: arn:aws:iam::<AWS_ACCOUNT_ID>:user/hackathon-team03
   is not authorized to perform: bedrock:InvokeModel on resource:
-  arn:aws:bedrock:us-east-2:397753625517:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0
+  arn:aws:bedrock:us-east-2:<AWS_ACCOUNT_ID>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0
   because no identity-based policy allows the bedrock:InvokeModel action
   ```
 
@@ -498,7 +497,7 @@ after this one was verified working, to avoid double-billing.
   (`arn:aws:bedrock:us-east-2::foundation-model/...`) — but a cross-region
   inference profile is a *distinct resource type* in Bedrock's permission
   model from the foundation model it routes to, with its own ARN
-  (`arn:aws:bedrock:us-east-2:397753625517:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`).
+  (`arn:aws:bedrock:us-east-2:<AWS_ACCOUNT_ID>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`).
   Granting `InvokeModel` on the foundation-model ARN does not implicitly grant
   it on the inference-profile ARN, and Claude Haiku 4.5 in `us-east-2` can
   only be invoked *through* the `us.`-prefixed cross-region profile, not by
@@ -535,11 +534,20 @@ after this one was verified working, to avoid double-billing.
   [Section 5](#5-ai-architecture). This adds a small amount of orchestration
   complexity (the risk level has to be computed *before* the LLM prompt is
   built, then passed in as a constraint rather than asked for) but was judged
-  worth it for a patient-safety use case. `TODO`: note here if this tradeoff
-  came up in judge Q&A and how it was received.
-- `TODO`: add other challenges encountered during the remaining dev time
-  (live Bedrock behavior once credentials land, actual EC2 deploy issues,
-  model quality differences observed between Ollama and Bedrock, etc.).
+  worth it for a patient-safety use case.
+- **EC2 deployment took two attempts.** The first launch attempt surfaced a
+  security-group mixup between teams sharing the same AWS account (an easy
+  mistake when several teams' resources live in one org-managed account,
+  worth double-checking resource IDs against their tags rather than
+  assuming). The second attempt, after the Bedrock IAM grant above had
+  landed, deployed cleanly and was verified end to end (see §9).
+- **Mock vs. real-model quality gap.** The mock provider's templated
+  language is deliberately generic so the same code path works with zero
+  external dependencies; live Bedrock output was noticeably more specific,
+  grounding the rationale/patient-message/nurse-summary in the *exact*
+  reported symptoms and vision findings rather than picking from a handful
+  of fixed templates — visible directly in the JSON responses captured
+  during live verification (§9).
 
 ## 11. Future Enhancements
 

@@ -105,7 +105,7 @@ Switch with one env var, `MODEL_PROVIDER`:
 |---|---|---|
 | `mock` | deterministic stub, zero external deps | **committed default** — so a fresh clone runs with nothing installed |
 | `ollama` | local open-weight models — `qwen2.5vl:7b` (vision) + `qwen3:8b` (reasoning) — via HTTP | wired, tested (incl. graceful-degrade when no server is reachable); local dev / live-demo fallback |
-| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | ✅ **live in production** — running on the deployed EC2 instance via the `HackathonEC2BedrockRole` instance role (no static keys), verified end to end. Also unit-tested against a mocked client |
+| `bedrock` | AWS Bedrock — **Anthropic Claude Haiku 4.5** via `boto3`, one multimodal model handling both the vision and reasoning calls | ✅ **verified live in production** during the hackathon — ran on a deployed EC2 instance via the `HackathonEC2BedrockRole` instance role (no static keys), confirmed end to end (instance since terminated post-event). Also unit-tested against a mocked client |
 
 We started **local-first and free** (`mock`, then `ollama`) to avoid any
 cloud-billing risk while account access was unconfirmed. All three providers
@@ -335,30 +335,31 @@ extra `Dockerrun.aws.json` translation layer.
    `docker compose up -d --build` again.
 4. Visit the instance's public IP/DNS on port 80 for the frontend.
 
-### Live deployment
+### Deployment history
 
-- **URL:** http://ec2-3-136-233-18.us-east-2.compute.amazonaws.com
-  (frontend), API at `/api` (health check: `/api/health`). This is the
-  AWS-assigned public DNS name (stable for this instance's lifetime); the
-  raw IP `3.136.233.18` also works but isn't guaranteed stable across a
-  stop/start.
-- **Login:** mock auth only — toggle **Patient** / **Nurse** in the top bar,
-  no credentials needed.
-- **Verified end-to-end:** all three containers (db, backend, frontend)
+This was deployed live to AWS during the hackathon and has since been
+**taken down post-event** to stop cost accrual on the organizer-provided
+account — there is no currently-running public URL, but the steps above
+reproduce the same deployment in a few minutes on any AWS account with
+Bedrock access.
+
+- **Verified while live:** all three containers (db, backend, frontend)
   healthy, instance role `HackathonEC2BedrockRole` confirmed attached via
   instance metadata, database seeded with 7 sample patients, and real
   check-ins submitted with photos confirmed Bedrock inference working from
   AWS compute — the reasoning layer returned rich, non-templated AI-authored
   rationale/patient-message/nurse-summary text (`model_provider: bedrock` in
   `/api/health`, no local AWS credentials involved).
-- Instance ID `i-0be1514d8e14a3f07` in `us-east-2`. (A prior instance,
-  `i-02b278775131be34e`, from an earlier deployment attempt was terminated
-  to avoid double-billing.)
+- Login was mock auth only — toggle **Patient** / **Nurse** in the top bar,
+  no credentials needed.
+- Instance ID `i-0be1514d8e14a3f07` in `us-east-2` (terminated). A prior
+  instance from an earlier deployment attempt (`i-02b278775131be34e`) was
+  also terminated, to avoid double-billing.
 
 ## Third-party components & AI tools used
 
 **Runtime AI models:**
-- AWS Bedrock — **Anthropic Claude Haiku 4.5** (production vision + reasoning provider, live on EC2)
+- AWS Bedrock — **Anthropic Claude Haiku 4.5** (production vision + reasoning provider, verified live on EC2 during the hackathon)
 - **Ollama** — locally-hosted `qwen2.5vl:7b` (vision) and `qwen3:8b` (reasoning) open-weight models (dev / demo fallback)
 
 **Major libraries/frameworks:** FastAPI, SQLAlchemy, `psycopg`, `boto3`, `httpx`, `pydantic`/`pydantic-settings`, pytest (backend) · React, Vite (frontend) · PostgreSQL, nginx, Docker/Docker Compose (infra).
